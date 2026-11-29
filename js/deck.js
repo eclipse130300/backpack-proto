@@ -69,7 +69,7 @@ BP.Deck = (function () {
         if (!hero.draw.length) { hero.draw = shuffle(hero.discard); hero.discard = []; }
         if (!hero.draw.length) return;
         // wide-range: лимит руки пати (rules.partyHand) — лишняя карта сгорает в сброс
-        if (BP.Wide && !BP.Wide.handRoom(state)) { const c = hero.draw.pop(); hero.discard.push(c); BP.Engine.log(state, hero.name, `рука пати полна — «${c.name}» сгорела`); continue; }
+        if (BP.Wide && !BP.Wide.handRoom(state)) { const c = hero.draw.pop(); hero.discard.push(c); BP.Engine.log(state, hero.name, `рука пати полна — «${c.name}» сгорела`); if (BP.Engine.fxPublic && state.fx) BP.Engine.fxPublic(state, { k: "hero", hero: hero.id, text: `🔥 «${c.name}» сгорела — рука полна` }); continue; } // 29.11 (2): видно над героем
         hero.hand.push(hero.draw.pop());
         if (BP.Wide3) BP.Wide3.onDraw(state); // 29.11: карта сверх обычного добора (Натиск)
         if (BP.Wide2) BP.Wide2.costDown(state, hero.hand[hero.hand.length - 1]); // «Приказ полководца»

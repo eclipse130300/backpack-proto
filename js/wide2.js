@@ -5,7 +5,7 @@
 //  Кровь (h.blood) — ХП, потерянное в этом бою: потолок лечения. Пакт крови (h.pact): потерял ХП — +Сила на ход.
 //  Кости (h.bones): Костяное копьё, Метка смерти (e.deathMark), Некромантия (h.necro — кости и за убийства союзников).
 //  Накопитель: Колчан (h.quiver) — в конце хода каждая несыгранная смердженная карта в руке → +Сила на бой; Терпение (h.retainAll).
-//  Общие: Приказ полководца (state.costDown — все карты пати дешевле до конца хода), Подготовка (возьми N, сбрось 1),
+//  Общие: Приказ полководца (29.11 (2): h.freeNext — каждому герою следующая карта за 0, makeFree/spendFree), Подготовка (возьми N, сбрось 1),
 //    Отдать всё (энергия союзнику), Подношение (сожги карту — союзник берёт N). Выбор карты из руки — state.choice kind discard/burn.
 window.BP = window.BP || {};
 
@@ -89,10 +89,23 @@ BP.Wide2 = (function () {
   }
 
   // ---------- «Приказ полководца» ----------
-  function costDown(state, c) { if (state.costDown && c.cost > 0 && !c.tmpDown) { const d = Math.min(c.cost, state.costDown); c.cost -= d; c.tmpDown = d; } }
+  // правки 29.11 (2): «Приказ полководца» — у каждого героя (h.freeNext) все карты в руке стоят 0, пока он не сыграет или не
+  //   отдаст одну из них (spendFree из engine.playCard / mergeCard) — тогда остальные снова по своей цене. Карты за 0 не тратят.
+  function makeFree(c) { if (c.cost > 0 && !c.orderFree) { c.orderFree = c.cost; c.tmpDown = (c.tmpDown || 0) + c.cost; c.cost = 0; } }
+  function unFree(c) { if (c.orderFree) { c.cost += c.orderFree; c.tmpDown -= c.orderFree; if (!c.tmpDown) delete c.tmpDown; delete c.orderFree; } }
+  function spendFree(state, h, card) {
+    if (!h.freeNext || !card || !card.orderFree) return;
+    h.freeNext = false;
+    h.hand.forEach((c) => { if (c !== card) unFree(c); });
+  }
+  function costDown(state, c) {
+    if (state.costDown && c.cost > 0 && !c.tmpDown) { const d = Math.min(c.cost, state.costDown); c.cost -= d; c.tmpDown = d; }
+    const o = state.heroes.find((h) => h.id === c.owner);
+    if (o && o.freeNext) makeFree(c);
+  }
   function partyTurnEnd(state) {
     state.costDown = 0; // 28.11: tmpDown ставит и «Ловкость рук» — возвращаем стоимость всегда
-    state.heroes.forEach((h) => [h.hand, h.draw, h.discard, h.exhausted || []].forEach((pile) => pile.forEach((c) => { if (c.tmpDown) { c.cost += c.tmpDown; delete c.tmpDown; } delete c.freeNow; })));
+    state.heroes.forEach((h) => { h.freeNext = false; [h.hand, h.draw, h.discard, h.exhausted || []].forEach((pile) => pile.forEach((c) => { if (c.tmpDown) { c.cost += c.tmpDown; delete c.tmpDown; } delete c.freeNow; delete c.orderFree; })); });
   }
 
   // ---------- эффекты карт ----------
@@ -119,6 +132,7 @@ BP.Wide2 = (function () {
       case "quiver": h.quiver = (h.quiver || 0) + ef.amount; return `${h.name}: несыгранные смердженные карты в конце хода дают Силу`;
       case "retainHand": h.retainAll = true; return `${h.name}: рука не сбрасывается в этот ход`;
       case "costDownTurn": state.costDown = (state.costDown || 0) + ef.amount; state.heroes.forEach((x) => x.hand.forEach((c) => costDown(state, c))); return `до конца хода все карты пати −${ef.amount} к стоимости`;
+      case "freeNext": state.heroes.filter((x) => x.alive).forEach((x) => { x.freeNext = true; x.hand.forEach(makeFree); }); return "каждому герою следующая карта — за 0⚡";
       case "drawDiscard": BP.Deck.draw(state, h, ef.draw); return startHandChoice(state, h, "discard");
       case "giveEnergy": {
         const a = tHero && tHero.id !== h.id ? tHero : null;
@@ -138,7 +152,7 @@ BP.Wide2 = (function () {
     const n = h.hand.filter((c) => c.donor).length;
     if (n) { BP.Wide.addStr(h, n * h.quiver, "fight"); E().log(state, h.name, `Колчан: +${n * h.quiver} Силы на бой`); }
   }
-  function fightStart(state, h) { Object.assign(h, { blood: 0, pact: 0, bones: 0, necro: false, quiver: 0, retainAll: false }); }
+  function fightStart(state, h) { Object.assign(h, { blood: 0, pact: 0, bones: 0, necro: false, quiver: 0, retainAll: false, freeNext: false }); }
 
   // Текст эффектов этапа 2
   function effText(card, e) {
@@ -157,13 +171,14 @@ BP.Wide2 = (function () {
       case "quiver": return "в конце хода каждая несыгранная смердженная карта в руке — +1 Силы на бой";
       case "retainHand": return "карты в руке не сбрасываются в этот ход";
       case "costDownTurn": return `до конца хода все карты всей пати стоят на ${e.amount} меньше`;
+      case "freeNext": return "каждый герой играет следующую карту за 0⚡";
       case "drawDiscard": return `возьми ${e.draw} карты, сбрось ${e.discard}`;
       case "giveEnergy": return "сбрось свою руку, вся твоя энергия — союзнику";
       case "burnGive": return `сожги карту из руки — союзник берёт ${e.amount}`;
     }
     return null;
   }
-  const ICON = { trap: "🪤", detonate: "💥", loseHp: "🩸", lifesteal: "❤", bloodPact: "🩸", boneOnKill: "🦴", deathMark: "☠", boneBlock: "🦴", spendBones: "🦴", necro: "💀", quiver: "🏹", retainHand: "📌", costDownTurn: "⚡", drawDiscard: "🂠", giveEnergy: "⚡", burnGive: "🔥" };
+  const ICON = { trap: "🪤", detonate: "💥", loseHp: "🩸", lifesteal: "❤", bloodPact: "🩸", boneOnKill: "🦴", deathMark: "☠", boneBlock: "🦴", spendBones: "🦴", necro: "💀", quiver: "🏹", retainHand: "📌", costDownTurn: "⚡", freeNext: "⚡", drawDiscard: "🂠", giveEnergy: "⚡", burnGive: "🔥" };
 
-  return { TRAP, trapAt, trigger, onMove, afterHits, lostHp, heal, onKill, startHandChoice, chooseHand, autoHand, costDown, partyTurnEnd, applyEffect, turnEndHero, fightStart, effText, ICON };
+  return { TRAP, trapAt, trigger, onMove, afterHits, lostHp, heal, onKill, startHandChoice, chooseHand, autoHand, costDown, spendFree, partyTurnEnd, applyEffect, turnEndHero, fightStart, effText, ICON };
 })();

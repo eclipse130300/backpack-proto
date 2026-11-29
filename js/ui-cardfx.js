@@ -22,7 +22,7 @@ BP.CardFx = (function () {
     if (!d) return null;
     let v = d.amount;
     // правки 29.11: Чистый урон (extraDmg) — отдельно (pure), рядом с основным: «5 + 💜2»; Сплочённость / Сноровка / Натиск — в основной
-    if (hero && !c.dmgFromBlock && !c.perHand) v = Math.max(0, v + (hero.dmgBuff || 0) * (c.strMult || 1) - BP.Cards.weakness(hero) + (c.attack === "aoe" ? hero.aoeBonus || 0 : 0) + (c.arcane ? hero.arcane || 0 : 0) + (state ? BP.Cards.synergy(state, c) : 0));
+    if (hero && !c.dmgFromBlock && !c.perHand) v = Math.max(0, v + (hero.dmgBuff || 0) * (c.strMult || 1) - BP.Cards.weakness(hero) + (c.attack === "aoe" ? hero.aoeBonus || 0 : 0) + (hero.arcane || 0) + (state ? BP.Cards.synergy(state, c) : 0)); // 29.11 (2): Чародейство — на все атаки мага
     const cd = state && state.config.cards[c.id], bd = cd && (cd.effects || []).find((e) => e.type === "damage");
     return { v, hits: d.hits || 1, base: bd ? bd.amount : d.amount, pure: c.extraDmg || 0 };
   }
@@ -35,6 +35,7 @@ BP.CardFx = (function () {
     if (n("block")) return `+${d.block}🛡`;
     if (n("draw")) return `+${d.draw}🂠`;
     if (n("cheaper")) return `−${d.cheaper}⚡`;
+    if (n("aoeTax")) return `+${d.aoeTax}⚡`; // 29.11 (2): мердж в массовку дороже
     if (n("energy")) return `+${d.energy}⚡`;
     if (n("str")) return `+${d.str}💪`;
     if (n("tough")) return `+${d.tough}🧱`;
@@ -86,6 +87,8 @@ BP.CardFx = (function () {
     return left ? `${left} → ${right}` : right;
   }
   function mfxItem(fx, card) {
+    if ((fx.do || {}).aoeTax) return { icon: "⚡", val: "+" + fx.do.aoeTax, cond: "!", word: `мердж сюда +${fx.do.aoeTax}⚡`, say: `Мердж сюда стоит на ${fx.do.aoeTax}⚡ дороже`,
+      fxSay: `Мердж в эту карту стоит на ${fx.do.aoeTax}<span class="mi">⚡</span> дороже — зато урон отданной карты идёт целиком`, long: `Массовка: мердж в неё стоит отдающему на ${fx.do.aoeTax}⚡ больше обычного. Урон отданной карты прибавляется целиком, без капа.` };
     if ((fx.do || {}).flat !== undefined && card && card.avgMerge) // правки 29.11: один донор — удар массовки/мультиудара средним
       return { icon: "½⚔", cond: "", word: "урон удара — среднее с отданной", say: "Мердж: удар = среднее с отданной картой", fxSay: fxSay(fx, card),
         long: "Мердж в эту карту: каждый удар = (удар карты + урон отданной) / 2, вверх, но не меньше удара карты." };
@@ -111,7 +114,7 @@ BP.CardFx = (function () {
     if (c.area === "shape") { const n = ((c.shapeSteps || (state.config.shapes[c.fixedShape] || {}).steps) || []).length || 3; add("✳", n, `${n} клетки`, `Массовка: бьёт фигуру из ${n} клеток (схема на картинке карты).`, `Бьёт фигуру из ${n} клеток`); }
     else if (AREA[c.area]) add(AREA[c.area][0], "", AREA[c.area][1], AREA[c.area][3], AREA[c.area][2]);
     if (d && d.hits > 1) add("✖", d.hits, `${d.hits} удара`, `Бьёт ${d.hits} раза по ${d.amount}.`, "");
-    if (c.extraDmg) { add("💜", c.extraDmg, `Чистый урон ${c.extraDmg}`, `Чистый урон: +${c.extraDmg} к каждому удару (массовка — каждой цели). Ничем не блокируется — мимо блока и брони — и ни на что не реагирует (ни Сила, ни крит). В мердже переходит целиком.`, `+${c.extraDmg} чистого урона каждым ударом`); out[out.length - 1].noChip = true; } // 29.11: видно в числе урона «5 + 💜2»
+    if (c.extraDmg) { add("💜", c.extraDmg, `Чистый урон ${c.extraDmg}`, `Чистый урон: +${c.extraDmg} к каждому удару (массовка — каждой цели). Ничем не блокируется — мимо блока и брони — и ни на что не реагирует (ни Сила, ни крит). В мердже переходит целиком.`, `+${c.extraDmg} чистого урона каждым ударом`); } // 29.11 (2): в числе урона уже сложено, значок — чтобы видеть, что часть чистая
     if (c.blood) add("🩸", "", "Кровь", "Кровь: урон копится на цели. На пороге (10) тот, кто добил, лечится на 5 ХП.", "Копит Кровь на цели");
     if (c.bone) add("🦴", "", "Кости", "Кости: урон копится на цели. На пороге (10) враг лопается — каждый сосед получает 5 костяного урона.", "Копит Кости на цели");
     if (c.chain) { const b = c.chainBonus ? ` +${c.chainBonus}` : ""; add("🌩", "½" + b, "Цепь", `Цепь: после удара прыгает по соседям — каждый раз на соседа с наименьшим ХП, пока есть куда. Каждый прыжок — половина урона по цели${b}, с критом.`, `Прыгает по всем соседям: ½ урона${b}`); } // 29.11
@@ -122,6 +125,7 @@ BP.CardFx = (function () {
     if (c.dmgFromBlock) add("🧱", "", "Урон = броня", "Урон карты = текущая броня героя.", "Урон = твоя броня");
     if (c.perHand) add("🂠", "×", "× карт в руке", "Урон умножается на число карт в руке героя.", "Урон × карт в руке");
     if (c.perBone) add("🦴", "+" + c.perBone, `+${c.perBone} за Кость`, `+${c.perBone} урона за каждую Кость героя.`, `+${c.perBone} урона за Кость`);
+    if (c.coveredOnly) add("⛨", "", "По закрытым", "Бьёт только закрытых врагов — тех, кого прикрывают спереди. Враг один в своей колонке — его можно бить всегда.", "Бьёт только закрытых (или одного в колонке)"); // 29.11 (2)
     if (c.ignoreCover) add("👻", "", "Сквозь прикрытие", "Мили, но бьёт и врага, которого прикрывают спереди.", "Бьёт и закрытых");
     if (c.armorBreak) add("⬢", "×2", "По броне ×2", "Урон по броне врага удваивается.");
     (c.effects || []).forEach((e) => {
@@ -140,7 +144,6 @@ BP.CardFx = (function () {
         case "str": add("💪", "+" + n, `Сила +${n}`, `${who ? "Всем героям: " : ""}+${n} Силы ${dur} — каждая атака бьёт на ${n} сильнее.`, `${who ? "Всем " : ""}+${n} Силы ${dur}`); break;
         case "tough": add("🧱", "+" + n, `Стойкость +${n}`, `${who ? "Всем героям: " : ""}+${n} Стойкости ${dur} — каждая карта брони даёт на ${n} больше.`, `${who ? "Всем " : ""}+${n} Стойкости ${dur}`); break;
         case "critReady": add("💥", "", "Крит готов", "Следующий удар героя — крит.", "Следующий удар — крит"); break;
-        case "arcane": add("✨", "+" + n, "Чародейство", `Каждая следующая Магическая стрела в этот ход бьёт на +${n}. Складывается, сгорает в конце хода.`, `Следующие Магические стрелы +${n}`); break;
         case "thorns": add("🌵", n, `Шипы ${n}`, `Шипы: враг, ударивший героя, получает ${n} урона.`, `Бьющий тебя получает ${n}`); break;
         case "keepBlock": add("🧱", "∞", "Несокрушимость", "Броня героя больше не сгорает в конце хода.", "Броня не сгорает"); break;
         case "mergeStr": add("🤝", "+" + n, "Ярость товарищей", `Каждый мердж в карту героя: +${n} Силы на бой.`, `Мердж в твою карту: +${n} Силы`); break;
@@ -192,7 +195,7 @@ BP.CardFx = (function () {
     Object.keys(ups).forEach((id) => {
       const u = U[id];
       if (!u || !ups[id] || ["retain", "innate", "mfx", "gift", "extra", "ignorecover"].includes(id)) return;
-      const txt = id === "up" ? (state.config.meta.upgradeMode === "flat" ? `+${state.config.meta.upFlat || 3} урона или брони` : `+${Math.round((state.config.meta.upPercent || 0.5) * 100 * ups.up)}% урона или брони`)
+      const txt = id === "up" && state.config.meta.numericReward && BP.Meta ? BP.Meta.numText(state, c) + (ups.up > 1 ? ` ×${ups.up}` : "") : id === "up" ? (state.config.meta.upgradeMode === "flat" ? `+${state.config.meta.upFlat || 3} урона или брони` : `+${Math.round((state.config.meta.upPercent || 0.5) * 100 * ups.up)}% урона или брони`)
         : id === "cheaper" ? `дешевле на ${ups.cheaper}⚡` : id === "capup" ? `мердж в карту даёт до +${ups.capup} урона` : u.text;
       addUp(u.icon, u.name, `${u.name}: ${txt}${u.risk ? `, ${u.risk}` : ""}.`, txt.charAt(0).toUpperCase() + txt.slice(1) + (u.risk ? `, ${u.risk}` : ""));
     });
@@ -203,6 +206,7 @@ BP.CardFx = (function () {
     const lib = state.config.mergeFx || {}, seen = {};
     (c.fired || []).forEach((f) => {
       const fx = (f.id && lib[f.id]) || (c.mfx || []).find((x) => x.text === f.text);
+      if (fx && (fx.do || {}).retain && c.retain) return; // 29.11 (2): Удержание не складывается — уже видно 📌 у карты, без «×2»
       const key = f.id || f.text;
       if (seen[key]) { seen[key].n++; return; }
       const it = fx ? mfxItem(fx, c) : { icon: "✦", word: f.text, say: f.text, long: f.text };
@@ -218,7 +222,7 @@ BP.CardFx = (function () {
   function potential(state, c) {
     if (!(BP.Wide && BP.Wide.on(state) && BP.Wide.mergeable(c))) return [];
     const fired = new Set((c.fired || []).map((f) => f.id || f.text));
-    return (c.mfx || []).filter((fx) => !fired.has(fx.id) && !fired.has(fx.text) && !(fx.fixed && c.donor)).map((fx) => mfxItem(fx, c));
+    return (c.mfx || []).filter((fx) => !fired.has(fx.id) && !fired.has(fx.text) && !(fx.fixed && c.donor) && !((fx.do || {}).retain && c.retain)).map((fx) => mfxItem(fx, c)); // Удержание у удержанной — бессмысленно
   }
 
   // ---------- html ----------

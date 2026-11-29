@@ -67,8 +67,11 @@ BP.Meta = (function () {
     const m = M(state), u = ups || {};
     const plus = (v, n) => (m.upgradeMode === "flat" ? v + (m.upFlat || 3) * n : up(v * (1 + (m.upPercent || 0.5) * n)));
     if (u.up) {
+      const nd = m.numericReward ? numDelta(state, card) : null; // 29.11 (2): Усиление числом по стоимости карты
       const bump = (effs) => (effs || []).forEach((e) => {
-        if (e.type === "damage" || e.type === "block" || e.type === "blockSelf") e.amount = plus(e.amount, u.up);
+        if (nd && e.type === "damage") e.amount += nd.dmg * u.up;
+        else if (nd && BLK.includes(e.type)) e.amount += (e.type === "blockParty" ? nd.party : nd.block) * u.up;
+        else if (!nd && (e.type === "damage" || e.type === "block" || e.type === "blockSelf")) e.amount = plus(e.amount, u.up);
       });
       bump(card.effects); if (card.alt) bump(card.alt.effects);
       // правки 29.11: карта Силы/Стойкости без урона и брони — Сила/Стойкость ×2 за каждое Усиление (Фокус +2 → +4)
@@ -123,7 +126,22 @@ BP.Meta = (function () {
   }
 
   // ---------- Что можно улучшить ----------
-  const hasDB = (c) => (c.effects || []).concat(c.alt ? c.alt.effects : []).some((e) => ["damage", "block", "blockSelf"].includes(e.type));
+  const BLK = ["block", "blockSelf", "blockParty"];
+  const hasDB = (c) => (c.effects || []).concat(c.alt ? c.alt.effects : []).some((e) => ["damage", "block", "blockSelf", "blockParty"].includes(e.type));
+  // правки 29.11 (2): сколько даёт одно «Усиление» числом (meta.numUp по стоимости карты из конфига, 3+ = последняя ячейка)
+  function numDelta(state, c) {
+    const T = M(state).numUp || {}, cd = state.config.cards[c.id] || c, i = Math.min(3, Math.max(0, cd.cost || 0));
+    const d = (c.effects || []).find((e) => e.type === "damage"), at = (k) => ((T[k] || [])[i] || 0);
+    const dmg = !d ? 0 : c.attack === "aoe" ? at("aoe") : (d.hits || 1) > 1 ? at("multi") : at("single");
+    return { dmg, block: at("block"), party: Math.max(1, Math.floor(at("block") / 2)), hits: d ? d.hits || 1 : 1 };
+  }
+  function numText(state, c) {
+    const n = numDelta(state, c), out = [];
+    if ((c.effects || []).some((e) => e.type === "damage")) out.push(`+${n.dmg} урона${n.hits > 1 ? " каждым ударом" : ""}`);
+    if ((c.effects || []).some((e) => e.type === "block" || e.type === "blockSelf")) out.push(`+${n.block} брони`);
+    if ((c.effects || []).some((e) => e.type === "blockParty")) out.push(`+${n.party} брони всем`);
+    return out.join(", ") || "Сила ×2";
+  }
   const hasDmg = (c) => (c.effects || []).some((e) => e.type === "damage");
 
   // Кап мерджа карты (плашка mergeFx с do.flat): число или null
@@ -208,8 +226,9 @@ BP.Meta = (function () {
   function cardOffer(state, hid, kind) {
     const m = M(state), rw = m.rewards[kind] || m.rewards.fight, deck = state.run.decks[hid];
     const early = state.run.fights < (m.dupeFrom || 1); // награды за первые 3 боя — без дублей
-    if (deck.length && !early && Math.random() < (rw.dupe || 0)) {
-      const sp = rand(deck);
+    const nob = new Set(m.noReward || []), dupes = deck.filter((sp) => !nob.has(sp.id)); // 29.11 (2): копии только небазовых карт
+    if (dupes.length && !early && Math.random() < (rw.dupe || 0)) {
+      const sp = rand(dupes);
       return { type: "dupe", spec: sp.uid, rarity: "common" };
     }
     const all = pool(state, hid);
@@ -276,11 +295,21 @@ BP.Meta = (function () {
       // правки 25.11: три варианта — новая карта / ОДНО улучшение (карты или героя) / пропустить (rw.ups — сколько улучшений)
       let tiers = (kind === "fight" ? ["common", "common"].map((t) => (Math.random() < (rw.uncommonChance || 0) ? "uncommon" : t)) : ["rare", "uncommon"]).slice(0, rw.ups || 1);
       if (h.id !== relicHero) used.add("partymerge");
+      if (m.numericReward) used.add("up"); // 29.11 (2): Усиление — отдельной третьей наградой
       tiers.forEach((t) => { const o = upOffer(state, h.id, t, used, kind); if (o) list.push(o); });
+      if (m.numericReward) { const o = numOffer(state, h); if (o) list.push(o); }
       list.forEach((o) => (o.preview = preview(state, h, o)));
       offers[h.id] = list;
     });
     state.reward = { id: state.seq++, kind, offers, picks: {} };
+  }
+
+  // Третья награда (29.11 (2)): «Усиление» числом случайной карты колоды с уроном или бронёй
+  function numOffer(state, h) {
+    const cand = (h.runCards || []).filter((c) => { const sp = specOf(state, h.id, c.spec); return sp && hasDB(c) && fits(state, "up", c, sp); });
+    if (!cand.length) return null;
+    const c = rand(cand);
+    return { type: "up", up: "up", spec: c.spec, rarity: "common", num: true, numText: numText(state, c) };
   }
 
   function specOf(state, hid, uid) { return (state.run.decks[hid] || []).find((s) => s.uid === uid); }
@@ -392,6 +421,7 @@ BP.Meta = (function () {
     if (o.type === "card") return "карта добавится в колоду";
     if (o.type === "dupe") return "ещё одна такая же карта (со всеми её улучшениями)";
     const u = M(state).upgrades[o.up];
+    if (o.up === "up" && o.numText) return o.numText;
     if (o.up === "up") return M(state).upgradeMode === "flat" ? `+${M(state).upFlat} урона или брони` : `+${Math.round(M(state).upPercent * 100)}% урона или брони`;
     if (o.up === "gift") return `постоянный дар «${(state.config.gifts[o.gift] || {}).name}»: ${(state.config.gifts[o.gift] || {}).text}`;
     if (o.up === "capup") return `мердж в эту карту даёт до +${o.cap || 4} урона`;
@@ -400,5 +430,5 @@ BP.Meta = (function () {
     return u.text + (u.risk ? `, ${u.risk}` : ""); // 27.11: коротко — «урон карты ×2, Экзост»
   }
 
-  return { isOn, createRun, build, apply, refreshView, makeReward, pick, forge, canForgeUp, camp, offerTitle, offerText, specOf, pool, rarityOf, TIERS };
+  return { numDelta, numText, isOn, createRun, build, apply, refreshView, makeReward, pick, forge, canForgeUp, camp, offerTitle, offerText, specOf, pool, rarityOf, TIERS };
 })();

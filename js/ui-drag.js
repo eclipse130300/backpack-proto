@@ -34,7 +34,7 @@ BP.Drag = (function () {
       if (!s.config.tests.merge.enabled || el.dataset.hero === hero.id) return false;
       const ally = s.heroes.find((h) => h.id === el.dataset.hero);
       const dst = ally && ally.hand.find((c) => c.uid === el.dataset.card);
-      return !!dst && BP.Cards.canMerge(s, card, dst) && BP.Cards.mergeCost(s, hero, card) <= avail(s, hero);
+      return !!dst && BP.Cards.canMerge(s, card, dst) && BP.Cards.mergeCost(s, hero, card, dst) <= avail(s, hero);
     }
     if (card.cost > avail(s, hero)) return false;
     if (card.alt && onToken && !BP.Cards.checkTarget(s, hero, card, { hero: el.dataset.hero })) return true; // merge-6: Искра → блок на фишку героя
@@ -121,12 +121,12 @@ BP.Drag = (function () {
   function mergeBadges(cc) {
     const s = st(), m = s.config.tests.merge;
     if (!m.enabled || !m.payCost) return;
-    const cost = BP.Cards.mergeCost(s, cc.hero, cc.card), ok = cost <= avail(s, cc.hero);
     document.querySelectorAll('.card[data-drop="merge"]').forEach((el) => {
       if (el.dataset.hero === cc.hero.id) return;
       const ally = s.heroes.find((h) => h.id === el.dataset.hero);
       const dst = ally && ally.alive && ally.hand.find((c) => c.uid === el.dataset.card);
       if (!dst || !BP.Cards.canMerge(s, cc.card, dst)) return;
+      const cost = BP.Cards.mergeCost(s, cc.hero, cc.card, dst), ok = cost <= avail(s, cc.hero); // 29.11 (2): массовка — +1⚡
       const b = document.createElement("div");
       b.className = "mcost" + (ok ? "" : " no");
       b.title = (ok ? `Мердж стоит ${cost} энергии` : `Мердж стоит ${cost} энергии — не хватает`) +

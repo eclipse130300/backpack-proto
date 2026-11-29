@@ -244,7 +244,7 @@ BP.UIGame = (function () {
 
   function renderTop(state) {
     const enc = state.enc || {};
-    const insp = state.inspire ? `<span class="chip inspire" title="Воодушевление: следующая атака любого героя пати бьёт сильнее">✨ +${state.inspire * 50}% следующей атаке</span>` : "";
+    const insp = state.inspire ? `<span class="chip inspire" title="Воодушевление: следующая атака любого героя пати бьёт сильнее">📯 +${state.inspire * 50}% следующей атаке</span>` : "";
     const pool = state.pool ? `<span class="chip pool">⚡ Общий пул: ${state.pool.amount}</span>` : "";
     const shared = state.shared ? `<span class="chip shared" title="Общая колода / общий сброс">🂠 Общая колода ${state.shared.draw.length} · ♻ ${state.shared.discard.length}</span>` : "";
     const req = BP.Engine.requiredPlayers(state);

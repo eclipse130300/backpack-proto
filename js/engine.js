@@ -214,20 +214,23 @@ BP.Engine = (function () {
 
   function push(state, e, dir, heroId) {
     const r = state.config.rules;
+    if (e.pass && e.pass.immovable) return `${e.name} не сдвигается`; // 29.11 (2): Громила неподвижен
     const n = BP.Hex.neighbor(e.col, e.row, dir, r.cols, r.rows);
     e.pushedThisTurn = true;
     if (!n) {
+      e._bump = true; // упёрся — для Тарана (js/wide3.js ram)
       if (r.collisionDamage) hurtEnemy(state, e, r.collisionDamage, heroId);
       state.fightStats.collisions++;
       return `${e.name} упёрся в край поля${r.collisionDamage ? ` (−${r.collisionDamage})` : ""}`;
     }
     const other = C().enemyAt(state, n.col, n.row);
     if (other) {
+      e._bump = true;
       if (r.collisionDamage) { hurtEnemy(state, e, r.collisionDamage, heroId); hurtEnemy(state, other, r.collisionDamage, heroId); }
       state.fightStats.collisions++;
       // столкновение: оба получают стак Уязвимости до конца хода (+rules.collisionBonus урона за стак). wide-range: стаки складываются
       const vs = (x) => (x.vuln === true ? 1 : x.vuln || 0);
-      if (r.collisionBonus) { e.vuln = vs(e) + 1; other.vuln = vs(other) + 1; }
+      if (r.collisionBonus) { e.vuln = vs(e) + 1; if (!(other.pass && other.pass.immovable)) other.vuln = vs(other) + 1; } // неподвижному бонус не идёт
       return `${e.name} столкнулся с ${other.name} (${r.collisionDamage ? `оба −${r.collisionDamage}, ` : ""}оба: Уязвимость)`;
     }
     e.col = n.col; e.row = n.row;
@@ -245,6 +248,7 @@ BP.Engine = (function () {
   // Притяжение: враг заднего ряда встаёт вперёд; впереди кто-то есть — меняются местами. Цели и прикрытие пересчитываются.
   function pull(state, e) {
     if (e.row === 0) return `${e.name} уже в переднем ряду`;
+    if (e.pass && e.pass.immovable) return `${e.name} не сдвигается`;
     const f = C().enemyAt(state, e.col, 0);
     if (f) f.row = 1;
     e.row = 0;
@@ -301,6 +305,7 @@ BP.Engine = (function () {
     const err = C().checkTarget(state, hero, card, t);
     if (err) return err === "NEED_DIR" ? "Выберите направление атаки" : err;
     if (!payCost(state, hero, card.cost)) return "Не хватает энергии";
+    if (BP.Wide2) BP.Wide2.spendFree(state, hero, realCard); // «Приказ полководца» (29.11 (2)): бесплатная карта потрачена
 
     hero.hand = hero.hand.filter((c) => c.uid !== card.uid);
     state.playKills = [];
@@ -320,6 +325,7 @@ BP.Engine = (function () {
     state.playSeq = (state.playSeq || 0) + 1; // номер розыгрыша — для показа урона по шагам (js/ui-fx.js)
     const hits = C().computeHits(state, hero, card, t, true);
     if (BP.Wide3) BP.Wide3.beforePlay(state);
+    if (hits.length && BP.Wide) BP.Wide.onAttack(state, hero); // 29.11 (2): Чародейство мага — следующая атака +1
     if (hits.length && state.inspire) { notes.push(`воодушевление +${state.inspire * 50}%`); state.inspire = 0; } // beta-meta: потрачено этой атакой
     if (hits.length) {
       const per = {};
@@ -344,7 +350,7 @@ BP.Engine = (function () {
         case "block": { const to = tHero || hero, a = BO(ef.amount); to.block += a; hero.stats.blockGiven += a; notes.push(`${to.name} +${a} блока`); break; }
         case "blockSelf": { const a = BO(ef.amount); hero.block += a; notes.push(`+${a} блока себе`); break; }
         case "blockHero": { const to = state.heroes.find((x) => x.id === ef.hero && x.alive) || hero, a = BO(ef.amount); to.block += a; hero.stats.blockGiven += a; notes.push(`${to.name} +${a} блока`); break; } // дар «Прикрытие»
-        case "push": if (primary && primary.alive) notes.push(pushN(state, primary, ef.dir !== undefined ? ef.dir : t.dir, hero.id, ef.far ? 9 : card.pushDist)); break; // far — до столкновения
+        case "push": if (primary && primary.alive) { primary._bump = false; notes.push(pushN(state, primary, ef.dir !== undefined ? ef.dir : t.dir, hero.id, ef.far ? 9 : card.pushDist)); if (ef.far && BP.Wide3) notes.push(BP.Wide3.ram(state, primary, hits, hero.id)); } break; // far — до столкновения (Таран)
         case "pull": if (primary && primary.alive) notes.push(pull(state, primary)); break;
         case "blockPartyPct": { const d = card.effects.find((x) => x.type === "damage"), a = BO(Math.ceil((d ? d.amount : 0) * ef.pct - 1e-9)); aliveHeroes(state).forEach((h) => (h.block += a)); hero.stats.blockGiven += a * aliveHeroes(state).length; notes.push(`всем +${a} блока`); break; }
         case "sparks": notes.push(BP.Weak.sparks(state, card, primary, (e, a) => hurtEnemy(state, e, a + (hero.dmgBuff || 0), hero.id, false, "sparks", 1))); break;
@@ -400,12 +406,13 @@ BP.Engine = (function () {
     if (!m.enabled) return "Мердж выключен";
     if (ally.id === hero.id) return "Мердж — только в карту союзника";
     if (!ally.alive) return "Союзник пал";
-    const cost = C().mergeCost(state, hero, card); // растущая стоимость — tests.merge.costGrowth
+    const cost = C().mergeCost(state, hero, card, allyCard); // + налог массовки (29.11 (2))
     if (!canPay(state, hero, cost)) return `Мердж стоит ${cost} энергии — не хватает`;
     const before = clone(allyCard);
     const why = BP.Gifts.mergeBlock(state, card, allyCard);
     if (!C().mergeInto(state, card, allyCard, hero.id)) return "Мердж нельзя: " + (why || "карты не совмещаются");
     payCost(state, hero, cost);
+    if (BP.Wide2) BP.Wide2.spendFree(state, hero, card); // «Приказ полководца» (29.11 (2))
     const ts = state.turnStats;
     ts.merges[hero.id] = (ts.merges[hero.id] || 0) + 1; ts.mergesTotal++;
     hero.hand = hero.hand.filter((c) => c.uid !== card.uid);

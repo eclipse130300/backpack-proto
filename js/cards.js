@@ -95,6 +95,8 @@ BP.Cards = (function () {
         const e = state.enemies.find((x) => x.uid === t.enemy && x.alive);
         if (!e) return "Нужна цель-враг";
         if (card.attack === "melee" && !card.ignoreCover && !isExposed(state, e)) return "Мили бьёт только открытых врагов: этого прикрывают спереди";
+        // 29.11 (2): «По закрытым» (лучник) — только прикрытого спереди врага или врага, который один в своей колонке
+        if (card.coveredOnly && isExposed(state, e) && state.enemies.some((x) => x.alive && x !== e && x.col === e.col)) return "Бьёт только закрытых врагов (или одного в колонке)";
         if (BP.Mech.needsDir(state, card, t)) return "NEED_DIR"; // толчок и рикошет — одно направление атаки
         return null;
       }
@@ -218,7 +220,7 @@ BP.Cards = (function () {
     const targets = areaTargets(state, hero, card, target);
     // + Сила (js/mech.js). wide-range: Сила ×strMult (Тяжёлый удар), урон = броня героя (Удар щитом), массовки + Сила стихий
     const per = card.perHand ? hero.hand.filter((c) => c.uid !== card.uid).length : 1; // Разряд колчана: × карт в руке
-    const base = Math.max(0, dmgEff.amount * per + (card.perBone ? (hero.bones || 0) * card.perBone : 0) + (card.dmgFromBlock ? hero.block || 0 : 0) - weakness(hero) + (hero.dmgBuff || 0) * (card.strMult || 1) + (card.attack === "aoe" ? hero.aoeBonus || 0 : 0) + (card.arcane ? hero.arcane || 0 : 0) + synergy(state, card)); // 27.11: Чародейство (Магическая стрела); 29.11: Сплочённость / Сноровка / Натиск
+    const base = Math.max(0, dmgEff.amount * per + (card.perBone ? (hero.bones || 0) * card.perBone : 0) + (card.dmgFromBlock ? hero.block || 0 : 0) - weakness(hero) + (hero.dmgBuff || 0) * (card.strMult || 1) + (card.attack === "aoe" ? hero.aoeBonus || 0 : 0) + (hero.arcane || 0) + synergy(state, card)); // 29.11 (2): Чародейство — благословение мага (все его атаки); Сплочённость / Сноровка / Натиск
     const areaHits = targets.map((t) => ({ enemy: t.e.uid, amount: Math.ceil(base * t.f - 1e-9) })); // до крита — для Повтора
     const crit = card.weapon && !card.weak ? hero.crit[card.weapon] : null; // слабые удары не двигают крит и не критуют (18.10)
     const every = crit ? Math.max(1, crit.every - (card.sharpPerm || 0)) : 0; // beta-meta: «Острота» — крит этой картой на N ударов раньше
@@ -294,13 +296,15 @@ BP.Cards = (function () {
   }
 
   // Стоимость мерджа этой карты сейчас = её стоимость (tests.merge.payCost)
-  function mergeCost(state, hero, card) {
+  // dst — карта, в которую мерджим (правки 29.11 (2): в массовку с плашкой aoe_tax — на 1⚡ дороже)
+  function mergeCost(state, hero, card, dst) {
     const m = state.config.tests.merge;
     if (!m.payCost) return 0;
     const ts = state.turnStats || { merges: {}, mergesTotal: 0 };
-    // beta-meta: «Лёгкая передача» (карта) и «На всю пати» (первый мердж хода) — бесплатно
-    if (card.freeMerge || (state.run && state.run.relics.partymerge && !ts.mergesTotal)) return 0;
-    return card.cost;
+    const tax = dst ? (dst.mfx || []).reduce((s, f) => s + ((f.do || {}).aoeTax || 0), 0) : 0;
+    // beta-meta: «Лёгкая передача» (карта) и «На всю пати» (первый мердж хода) — бесплатно (налог массовки остаётся)
+    if (card.freeMerge || (state.run && state.run.relics.partymerge && !ts.mergesTotal)) return tax;
+    return card.cost + tax;
   }
 
   // Тип карты для цвета картинки: melee | ranged | aoe | block | coop | special | filler

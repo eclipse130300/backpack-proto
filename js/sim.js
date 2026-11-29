@@ -65,6 +65,7 @@ BP.Sim = (function () {
         const out = [];
         s.enemies.filter((e) => e.alive).forEach((e) => {
           if (card.attack === "melee" && !card.ignoreCover && !C.isExposed(s, e)) return;
+          if (card.coveredOnly && C.checkTarget(s, hero, card, { enemy: e.uid })) return; // 29.11 (2): лучник по закрытым
           if (C.has(card, "push") || BP.Mech.rico(card)) for (let d = 0; d < 6; d++) out.push({ enemy: e.uid, dir: d }); // толчок / рикошет
           else out.push({ enemy: e.uid });
         });
@@ -173,7 +174,7 @@ BP.Sim = (function () {
     const m = s.config.tests.merge;
     if (!m || !m.enabled) return null;
     const cost = BP.Cards.mergeCost(s, hero, card);
-    if (cost > energyOf(s, hero)) return null;
+    if (cost > energyOf(s, hero)) return null; // налог массовки (+1⚡) — проверит сам мердж (act вернёт ошибку)
     const cands = [];
     s.heroes.forEach((a) => {
       if (a === hero || !a.alive) return;

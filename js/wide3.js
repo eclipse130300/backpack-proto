@@ -4,7 +4,7 @@
 //      Кровь — тот, кто добил счётчик, лечится на половину порога (без потолка, до макс. ХП);
 //      Кости — враг «лопается»: каждый соседний враг получает половину порога костяного урона (копится и в его счётчик —
 //        цепочка, «гирлянда»). Глубина цепочки ограничена (MAX_DEPTH), каждый враг лопается не больше 3 раз за розыгрыш.
-//  Надрез (bloodMark) — сразу +N в счётчик Крови цели (до порога − 1, сам не срабатывает).
+//  Надрез (bloodMark) — сразу +N в счётчик Крови цели (карта удалена 29.11 (2), эффект остался в коде).
 //  Счётчики хода (state.turnStats): skills — сыграно скиллов пати (не атака и не защита, js/wide.js typeOf),
 //    extraDraw — карт взято сверх обычного добора начала хода. Их читает Cards.synergy (улучшения Сноровка / Натиск).
 //  Толпа (meta.crowd): раз в every боёв (случайно из [min, max]) обычный бой — толпа из тупых врагов (meta.waves.crowd).
@@ -100,5 +100,17 @@ BP.Wide3 = (function () {
     if (e.bone) add("🦴", `Кости ${e.bone}/${thr(state)}`, `Урон картами Костей копится. На ${thr(state)} — враг лопается: каждый сосед получает ${half(state)} костяного урона.`);
   }
 
-  return { onHit, beforePlay, applyEffect, effText, onPlayed, onDraw, crowdFlavor, statuses, kinds };
+  // Таран (правки 29.11 (2)): враг, которого дотолкали до другого врага или до края поля, оглушён и получает ещё 50%
+  //   урона Тарана по нему. Неподвижного (Громила) не сдвинуть — бонуса нет; врезался в Громилу — бонус толкнутому.
+  function ram(state, e, hits, heroId) {
+    if (!e || !e.alive || !e._bump) return "";
+    e._bump = false;
+    const dealt = (hits || []).filter((h) => h.enemy === e.uid && h.src === "card").reduce((s, h) => s + h.amount, 0);
+    const bonus = Math.ceil(dealt * 0.5);
+    e.stunned = true; e.intent = { type: "stunned" };
+    if (bonus > 0) BP.Engine.hurtEnemy(state, e, bonus, heroId, false, "card", 1);
+    return `${e.name}: удар о преграду — оглушён${bonus > 0 ? `, ещё −${bonus}` : ""}`;
+  }
+
+  return { ram, onHit, beforePlay, applyEffect, effText, onPlayed, onDraw, crowdFlavor, statuses, kinds };
 })();

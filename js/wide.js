@@ -96,20 +96,22 @@ BP.Wide = (function () {
     const giver = state.heroes.find((h) => h.id === giverId), holder = state.heroes.find((h) => h.id === dst.owner);
     if (!dst.wBase) { dst.wBase = {}; SNAP.forEach((k) => { if (dst[k] !== undefined) dst.wBase[k] = clone(dst[k]); }); }
     const d = clone(src); release0(d);
+    // правки 29.11 (2): отданная карта передаёт урон, который на ней виден, — с Силой и Чародейством отдавшего героя
+    d.giftDmg = giverBonus(state, giver, src);
     dst.donors = (dst.donors || []).concat(d); dst.donor = dst.donors[0];
     dst.donorUids = (dst.donorUids || []).concat(src.uid); dst.donorOwners = (dst.donorOwners || []).concat(giverId);
     dst.wMods = dst.wMods || []; dst.wPending = []; dst.fired = dst.fired || [];
     const fire = (fx, side, owner) => {
       dst.fired.push({ side, text: fx.text, id: fx.id });
       const mod = {}, now = {};
-      Object.keys(fx.do || {}).forEach((k) => { if (k === "flat") return; if (CARD_MODS.includes(k)) mod[k] = fx.do[k]; else now[k] = fx.do[k]; });
+      Object.keys(fx.do || {}).forEach((k) => { if (k === "flat" || k === "aoeTax") return; if (CARD_MODS.includes(k)) mod[k] = fx.do[k]; else now[k] = fx.do[k]; });
       if (Object.keys(mod).length) dst.wMods.push(mod);
       if (Object.keys(now).length) {
         const to = now.critMove ? holder && holder.id : owner && owner.id; // бонус герою — владельцу карты с плашкой
         dst.wPending.push(Object.assign({ to, from: giverId, side, text: fx.text }, now));
       }
     };
-    (dst.mfx || []).forEach((fx) => { if (fx.side !== "out" && !(fx.do || {}).flat && condOk(fx, src, holder)) fire(fx, "in", holder); });
+    (dst.mfx || []).forEach((fx) => { if (fx.side !== "out" && !fx.fixed && condOk(fx, src, holder)) fire(fx, "in", holder); });
     (src.mfx || []).forEach((fx) => { if (fx.side !== "in" && condOk(fx, dst, giver)) fire(fx, "out", giver); });
     rebuild(dst);
     dst.merged = dst.donors.length;
@@ -143,7 +145,7 @@ BP.Wide = (function () {
       let hd = dmgOf(dst);
       if (dd) {
         // 27.11: множители не передаются — мультиудар донора отдаёт урон одного удара (Двойной выстрел 3×2 → +3)
-        const add = dd.amount;
+        const add = dd.amount + (d.giftDmg || 0);
         // flat у хозяина: «total» — на все удары вместе (2 удара и +2 → по +1 на удар), иначе на каждый удар
         const ft = hostFlatTotal && (hd && hd.hits > 1) ? Math.max(1, Math.round(hostFlat / hd.hits)) : hostFlat;
         if (hd && hostFlat !== undefined && dst.avgMerge) hd.amount = Math.max(hd.amount, Math.ceil((hd.amount + add) / 2)); // 29.11: среднее
@@ -156,7 +158,7 @@ BP.Wide = (function () {
         }
       }
       (db.effects || []).forEach((e) => {
-        if (e.type === "damage" || e.type === "arcane" || POSITIONAL.includes(e.type)) return; // Чародейство — только у мага
+        if (e.type === "damage" || POSITIONAL.includes(e.type)) return;
         const ee = clone(e);
         if (e.type === "block") ee.type = dst.target === "hero" || dst.target === "ally" || dst.target === "self" ? "block" : "blockSelf";
         const same = dst.effects.find((x) => x.type === ee.type && x.dur === ee.dur && !!x.party === !!ee.party && x.amount !== undefined);
@@ -179,7 +181,7 @@ BP.Wide = (function () {
     if (mods.ricoDmg) dst.ricoBonus = mods.ricoDmg;
     if (mods.rico && dst.ricochet) dst.ricochet += mods.rico;
     if (mods.chainDmg) dst.chainBonus = mods.chainDmg;
-    if (mods.barrier) { const br = dst.effects.find((e) => e.type === "barrier"); if (br) br.amount += mods.barrier; }
+    if (mods.barrier) { const br = dst.effects.find((e) => e.type === "barrier"); if (br) br.amount += mods.barrier; else dst.effects.push({ type: "barrier", amount: mods.barrier }); } // 29.11 (2): эффект из общего пула
     if (mods.buffUp) dst.effects.forEach((e) => { if (e.type === "str" || e.type === "tough") e.amount += mods.buffUp; }); // 29.11: Общий порыв
     if (mods.durFight) dst.effects.forEach((e) => { if ((e.type === "str" || e.type === "tough") && e.dur === "turn") e.dur = "fight"; });
     if (mods.blockFirst) dst.blockFirst = true;
@@ -238,6 +240,17 @@ BP.Wide = (function () {
     return true;
   }
 
+  // ---------- благословение «Чародейство» (правки 29.11 (2), heroes.*.arcane) ----------
+  const arcaneOf = (state, h) => ((state.config.heroes || []).find((x) => x.id === h.id) || {}).arcane || 0;
+  // Герой сыграл атаку: его следующие атаки в этот ход +N (h.arcane копится, сгорает в конце хода)
+  function onAttack(state, hero) { const n = arcaneOf(state, hero); if (n) hero.arcane = (hero.arcane || 0) + n; }
+  // Сколько урона сверх карты видно на отданной карте (Сила, Слабость, Чародейство отдавшего) — уходит в мердж
+  function giverBonus(state, h, c) {
+    const dd = (c.effects || []).find((e) => e.type === "damage");
+    if (!h || !dd || c.dmgFromBlock || c.perHand) return 0;
+    return (h.dmgBuff || 0) * (c.strMult || 1) - BP.Cards.weakness(h) + (h.arcane || 0) + (c.attack === "aoe" ? h.aoeBonus || 0 : 0);
+  }
+
   function addStr(h, n, dur) { h.dmgBuff = (h.dmgBuff || 0) + n; if (dur !== "fight") h.strTurn = (h.strTurn || 0) + n; }
   function addTough(h, n, dur) { h.blockBuff = (h.blockBuff || 0) + n; if (dur !== "fight") h.toughTurn = (h.toughTurn || 0) + n; }
 
@@ -250,7 +263,6 @@ BP.Wide = (function () {
       case "str": who.forEach((h) => addStr(h, ef.amount, ef.dur)); return `${ef.party ? "всем" : to.name} +${ef.amount} Силы ${ef.dur === "fight" ? "на бой" : "на ход"}`;
       case "tough": who.forEach((h) => addTough(h, ef.amount, ef.dur)); return `${ef.party ? "всем" : to.name} +${ef.amount} Стойкости ${ef.dur === "fight" ? "на бой" : "на ход"}`;
       case "critReady": hero.critReady = true; return `${hero.name}: следующий удар — крит`;
-      case "arcane": hero.arcane = (hero.arcane || 0) + ef.amount; return `${hero.name}: следующая Магическая стрела +${hero.arcane}`; // 27.11
       case "mark": if (primary && primary.alive) { primary.mark = true; return `${primary.name}: Метка (следующий удар +50%)`; } return "";
       case "missEnemy": if (primary && primary.alive) { primary.missAll = true; return `${primary.name} промахивается всеми ударами в этот ход`; } return "";
       case "barrier": to.barrier = (to.barrier || 0) + ef.amount; return `${to.name}: Барьер ${to.barrier}`;
@@ -309,7 +321,6 @@ BP.Wide = (function () {
       case "str": return `${e.party ? "всем героям " : ""}+${e.amount} Силы ${d}`;
       case "tough": return `${e.party ? "всем героям " : ""}+${e.amount} Стойкости ${d}`;
       case "critReady": return "следующий удар героя — крит";
-      case "arcane": return `следующая Магическая стрела в этот ход +${e.amount} урона`;
       case "mark": return "Метка на цель: следующий удар по ней +50%";
       case "missEnemy": return "враг-цель промахивается всеми ударами в этот ход";
       case "barrier": return `Барьер ${e.amount}: блокирует ${e.amount === 1 ? "1 удар" : e.amount + " удара"} любого врага`;
@@ -378,5 +389,5 @@ BP.Wide = (function () {
   }
 
   return { SNAP, on, initCard, addFx, mergeable, mergeBlock, mergeInto, rebuild, release, release0, afterMerge, exhaustPlayed, applyEffect, blockFirst,
-    turnStart, turnEnd, fightStart, handRoom, effText, textExtra, tipParts, rewardFx, kindOf, typeOf, addStr, SIDE, multi, firedText, donorNames };
+    turnStart, turnEnd, fightStart, onAttack, arcaneOf, giverBonus, handRoom, effText, textExtra, tipParts, rewardFx, kindOf, typeOf, addStr, SIDE, multi, firedText, donorNames };
 })();

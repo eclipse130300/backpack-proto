@@ -91,8 +91,9 @@ BP.Icons = (function () {
     const rows = [];
     const dn = d && state && BP.CardFx ? BP.CardFx.damageNow(state, hero, c) : null;
     const dv = dn ? dn.v : d && d.amount, dc = dn ? (dn.v > dn.base ? " up" : dn.v < dn.base ? " down" : "") : "";
-    const pure = dn ? dn.pure : c.extraDmg || 0; // правки 29.11: чистый урон рядом с основным — «5 + 💜2»
-    if (d) rows.push(`<div class="st atk${dc}" title="Урон${pure ? ` + чистый урон ${pure} (мимо блока и брони)` : ""}">⚔️<b>${dv}${pure ? `<span class="pure">+💜${pure}</span>` : ""}${d.hits > 1 ? `<small>×${d.hits}</small>` : ""}</b></div>`);
+    // правки 29.11 (2): чистый урон — уже в числе (3 + 2 чистого → «5×4»), что из него чистое — значок 💜 в эффектах карты
+    const pure = dn ? dn.pure : c.extraDmg || 0;
+    if (d) rows.push(`<div class="st atk${dc}${pure ? " up" : ""}" title="Урон${pure ? ` (из них чистый урон ${pure} — мимо блока и брони)` : ""}">⚔️<b>${dv + pure}${d.hits > 1 ? `<small>×${d.hits}</small>` : ""}</b></div>`);
     if (blk) rows.push(`<div class="st blk" title="Блок">🛡️<b>${blk}</b></div>`);
     return rows.length ? `<div class="cstats">${rows.join("")}</div>` : "";
   }
