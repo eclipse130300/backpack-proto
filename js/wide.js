@@ -5,6 +5,8 @@
 //    Остальные базовые эффекты донора и его ключевые слова (Exhaust, Удержание) переходят хозяину. Позиционка (толчки) — нет.
 //    Атака в защиту: хозяин становится атакой с целью донора, его броня идёт своему герою.
 //    Доноров: правки 26.11 — несколько (tests.merge.multiDonor, dst.donors[]), иначе один.
+//    Правки 29.11: по умолчанию один донор (card.avgMerge): в массовку и мультиудар удар = среднее (хозяин + донор) / 2, вверх
+//    (но не меньше удара хозяина). Улучшение «Безлимитный мердж» (card.multiMerge) снимает предел доноров у карты.
 //  Эффекты мерджа (card.mfx — список описаний из config.mergeFx): both (обычные) — срабатывают и когда карту отдают, и когда
 //    в неё вмерджили; редкие in (🟩) — только у хозяина, out (🟥) — только у донора.
 //    РЕШЕНО 26.11: эффект работает на владельца карты с плашкой — бонус к карте идёт в смердженную карту,
@@ -14,7 +16,7 @@
 //    engine.mergeCard через fire() (в расчётах ботов на копиях ничего не происходит).
 //  После розыгрыша хозяин очищается (release), донор уже в сбросе владельца (или пропадает — tests.merge.unplayed "lose").
 //  Статусы героя: dmgBuff (Сила на бой + на ход, strTurn), blockBuff (Стойкость, toughTurn), critReady, barrier, thorns,
-//    keepBlock, mergeStr, aoeBonus, fade {per, left}, fadeSkip, exhausted[] (ушедшие до конца боя карты).
+//    keepBlock, mergeStr, aoeBonus, exhausted[] (ушедшие до конца боя карты). Угасание убрано 29.11.
 //  Статусы врага: vuln (стаки Уязвимости), mark (Метка), weakNext (Слабость), missAll (промахивается в этот ход).
 window.BP = window.BP || {};
 
@@ -25,7 +27,7 @@ BP.Wide = (function () {
   const dmgOf = (card) => (card.effects || []).find((e) => e.type === "damage");
   const POSITIONAL = ["push", "pull", "pushOut"];
   const SNAP = ["effects", "target", "attack", "area", "shape", "fixedShape", "fixed", "shapeSteps", "shapeName", "rays",
-    "chain", "chainDmg", "ricochet", "ricoDmg", "cost", "retain", "ex", "alwaysCrit", "strMult", "dmgFromBlock", "critMult", "extraDmg"];
+    "chain", "chainDmg", "ricochet", "ricoDmg", "cost", "retain", "ex", "alwaysCrit", "strMult", "dmgFromBlock", "critMult", "extraDmg", "blood", "bone"];
 
   // ---------- карты ----------
   // Описания эффектов мерджа по id (из конфига). fromRewards — на карту ставятся только ограничения (fixed)
@@ -42,6 +44,7 @@ BP.Wide = (function () {
     card.mfxPool = pool;
     card.mfx = resolveFx(state, pool, !!state.config.tests.merge.mfxFromRewards);
     if (card.ricochet === true) card.ricochet = 1;
+    card.avgMerge = !multi(state); // правки 29.11: один донор — урон массовок/мультиударов средним
   }
   function addFx(state, card, ids) {
     const have = new Set((card.mfx || []).map((f) => f.id));
@@ -54,15 +57,22 @@ BP.Wide = (function () {
     const b = card.wBase || card, effs = b.effects || [];
     if (b.attack === "aoe") return "aoe";
     if (effs.some((e) => e.type === "damage")) return "attack";
-    if (effs.some(isBlk) || effs.some((e) => e.type === "barrier")) return "block";
+    if (effs.some(isBlk)) return "block"; // правки 29.11: Барьер, Дымовая завеса — скиллы (защита = броня от щита)
     return "skill";
+  }
+  // Тип карты для игрока (правки 29.11): Атака (удар оружием) | Защита (броня от щита) | Скилл (всё остальное); Power — скилл на бой
+  function typeOf(card) {
+    const k = kindOf(card);
+    if (k === "aoe" || k === "attack") return { id: "attack", name: "Атака" };
+    if (k === "block") return { id: "defense", name: "Защита" };
+    return { id: "skill", name: card.power ? "Скилл · на весь бой" : "Скилл" };
   }
   function mergeBlock(state, src, dst) {
     if (!src || !dst || src.uid === dst.uid) return "та же карта";
     if (!mergeable(src)) return "эту карту нельзя отдать";
     if (src.donor) return "в эту карту уже вмерджили — отдать её нельзя";
     if (!mergeable(dst)) return "в эту карту нельзя мерджить";
-    if (dst.donor && !multi(state)) return "в карту уже вмерджили (один донор на карту)";
+    if (dst.donor && !multi(state) && !dst.multiMerge) return "в карту уже вмерджили (один донор на карту)";
     if (src.owner && dst.owner && src.owner === dst.owner) return "только в карту союзника";
     return null;
   }
@@ -77,7 +87,7 @@ BP.Wide = (function () {
     if (c.critReady && (!holder || !holder.critReady)) return false;
     return true;
   }
-  const CARD_MODS = ["dmg", "block", "flat", "crit", "cheaper", "retain", "ricoDmg", "rico", "chainDmg", "barrier", "durFight", "blockFirst", "healPlus", "boneKill"];
+  const CARD_MODS = ["dmg", "block", "flat", "crit", "cheaper", "retain", "ricoDmg", "rico", "chainDmg", "barrier", "durFight", "blockFirst", "healPlus", "boneKill", "buffUp"];
 
   // Мердж src → dst. state.heroes нужны только для условий (ХП, «Крит готов»). Ничего, кроме dst и src, не меняет.
   // Эффекты мерджа: у плашки хозяина (in/both) — бонус герою получает хозяин, у плашки донора (out/both) — отдавший.
@@ -136,7 +146,8 @@ BP.Wide = (function () {
         const add = dd.amount;
         // flat у хозяина: «total» — на все удары вместе (2 удара и +2 → по +1 на удар), иначе на каждый удар
         const ft = hostFlatTotal && (hd && hd.hits > 1) ? Math.max(1, Math.round(hostFlat / hd.hits)) : hostFlat;
-        if (hd) hd.amount += hostFlat !== undefined ? ft : add;
+        if (hd && hostFlat !== undefined && dst.avgMerge) hd.amount = Math.max(hd.amount, Math.ceil((hd.amount + add) / 2)); // 29.11: среднее
+        else if (hd) hd.amount += hostFlat !== undefined ? ft : add;
         else { // атака в защиту/навык: хозяин бьёт цель донора, своя броня — своему герою
           ["target", "attack", "area", "shape", "fixedShape", "fixed", "shapeSteps", "shapeName", "rays"].forEach((k) => { if (db[k] !== undefined) dst[k] = clone(db[k]); else delete dst[k]; });
           dst.effects.forEach((e) => { if (e.type === "block") e.type = "blockSelf"; });
@@ -154,6 +165,7 @@ BP.Wide = (function () {
       if (db.extraDmg) dst.extraDmg = (dst.extraDmg || 0) + db.extraDmg; // 28.11: Доп. урон переходит целиком, кап на него не действует
       if (db.ex) dst.ex = true;
       if (db.retain) dst.retain = true;
+      if (db.blood) dst.blood = true; if (db.bone) dst.bone = true; // 29.11: Кровь / Кости переходят хозяину
       if (db.chain) { dst.chain = (dst.chain || 0) + db.chain; if (!dst.chainDmg && db.chainDmg) dst.chainDmg = db.chainDmg; }
       if (db.ricochet && dst.ricochet !== undefined && b.ricochet) dst.ricochet += db.ricochet; else if (db.ricochet && !dst.ricochet) { dst.ricochet = db.ricochet; if (db.ricoDmg) dst.ricoDmg = db.ricoDmg; }
     });
@@ -168,6 +180,7 @@ BP.Wide = (function () {
     if (mods.rico && dst.ricochet) dst.ricochet += mods.rico;
     if (mods.chainDmg) dst.chainBonus = mods.chainDmg;
     if (mods.barrier) { const br = dst.effects.find((e) => e.type === "barrier"); if (br) br.amount += mods.barrier; }
+    if (mods.buffUp) dst.effects.forEach((e) => { if (e.type === "str" || e.type === "tough") e.amount += mods.buffUp; }); // 29.11: Общий порыв
     if (mods.durFight) dst.effects.forEach((e) => { if ((e.type === "str" || e.type === "tough") && e.dur === "turn") e.dur = "fight"; });
     if (mods.blockFirst) dst.blockFirst = true;
     if (mods.healPlus) dst.healPlus = mods.healPlus;
@@ -194,7 +207,6 @@ BP.Wide = (function () {
       if (p.str) { addStr(to, p.str, p.dur); notes.push(`${to.name} +${p.str} Силы ${p.dur === "fight" ? "на бой" : "на ход"}`); }
       if (p.tough) { addTough(to, p.tough, p.dur); notes.push(`${to.name} +${p.tough} Стойкости ${p.dur === "fight" ? "на бой" : "на ход"}`); }
       if (p.sharpen) { Object.values(to.crit || {}).forEach((c) => { c.every = Math.max(1, c.every - p.sharpen); c.count = Math.min(c.count, c.every - 1); }); notes.push(`${to.name}: крит на ${p.sharpen} удар раньше до конца боя`); }
-      if (p.fadeHold) { to.fadeSkip = true; notes.push(`${to.name}: Угасание в этот ход не тикает`); }
       if (p.critMove && hero.critReady) { hero.critReady = false; ally.critReady = true; notes.push(`«Крит готов» → ${ally.name}`); }
       if (p.copy) {
         const cp = release0(clone(card)); cp.uid = "c" + state.seq++; cp.ex = true; cp.exhaust = true; cp.copyOf = card.name; cp.owner = hero.id;
@@ -247,7 +259,6 @@ BP.Wide = (function () {
       case "mergeStr": hero.mergeStr = (hero.mergeStr || 0) + ef.amount; return `${hero.name}: каждый мердж в его карту +${hero.mergeStr} Силы`;
       case "aoeBonus": hero.aoeBonus = (hero.aoeBonus || 0) + ef.amount; return `${hero.name}: массовки +${hero.aoeBonus} урона`;
       case "critShift": Object.values(hero.crit || {}).forEach((c) => { c.every = Math.max(1, c.every - ef.amount); c.count = Math.min(c.count, c.every - 1); }); return `${hero.name}: крит на ${ef.amount} удар раньше до конца боя`;
-      case "fade": addStr(hero, ef.now, "fight"); hero.fade = { per: ef.per, left: ef.turns }; return `${hero.name} +${ef.now} Силы, затем ${ef.turns} хода по −${ef.per}`;
       case "pushOut": {
         if (!t || !t.cell) return "";
         const r = state.config.rules, out = [];
@@ -268,26 +279,19 @@ BP.Wide = (function () {
     card.effects.forEach((e) => { if (isBlk(e)) { const to = e.type === "block" && tHero ? tHero : hero, a = BP.Mech.blockOf(hero, e.amount); to.block += a; notes.push(`${to.name} +${a} брони до удара`); } });
   }
 
-  // Начало хода игроков: Угасание
-  function turnStart(state, h) {
-    if (h.fade && h.fade.left > 0) {
-      if (h.fadeSkip) { h.fadeSkip = false; return `${h.name}: Угасание пропущено`; }
-      h.dmgBuff = (h.dmgBuff || 0) - h.fade.per; h.fade.left--;
-      return `${h.name}: Угасание −${h.fade.per} Силы (осталось ${h.fade.left})`;
-    }
-    return "";
-  }
+  // Начало хода игроков (Угасание убрано 29.11 — пока пусто)
+  function turnStart(state, h) { return ""; }
   // Конец хода игроков: Сила и Стойкость «на ход» сгорают
   function turnEnd(state, h) {
     if (h.strTurn) { h.dmgBuff -= h.strTurn; h.strTurn = 0; }
     if (h.toughTurn) { h.blockBuff -= h.toughTurn; h.toughTurn = 0; }
-    h.fadeSkip = false; h.arcane = 0;
+    h.arcane = 0;
   }
   // Начало боя: сброс статусов
   function fightStart(state, h) {
     if (BP.Wide2) BP.Wide2.fightStart(state, h);
     state.traps = []; state.costDown = 0;
-    Object.assign(h, { arcane: 0, strTurn: 0, toughTurn: 0, critReady: false, barrier: 0, thorns: 0, keepBlock: false, mergeStr: 0, aoeBonus: 0, fade: null, fadeSkip: false, exhausted: [] });
+    Object.assign(h, { arcane: 0, strTurn: 0, toughTurn: 0, critReady: false, barrier: 0, thorns: 0, keepBlock: false, mergeStr: 0, aoeBonus: 0, exhausted: [] });
     if (state.config.tests.startBlock && state.config.tests.startBlock.enabled === false) { h.startBlock = 0; }
   }
 
@@ -314,7 +318,6 @@ BP.Wide = (function () {
       case "mergeStr": return `каждый раз, когда в карту героя вмерджили, +${e.amount} Силы на бой`;
       case "aoeBonus": return `все массовки героя +${e.amount} урона`;
       case "critShift": return `счётчик крита героя −${e.amount} до конца боя`;
-      case "fade": return `сразу +${e.now} Силы, в начале каждого из следующих ${e.turns} ходов −${e.per} Силы`;
       case "pushOut": return "растолкать врагов вокруг клетки от неё";
       case "push": return e.far ? "толкнуть назад до столкновения" : null;
     }
@@ -327,13 +330,13 @@ BP.Wide = (function () {
     if (card.critMult) out.push(`крит ×${card.critMult}`);
     if (card.perHand) out.push("урон × число карт в руке");
     if (card.perBone) out.push(`+${card.perBone} урона за каждую Кость`);
-    if (card.chain) out.push(`цепь: ${card.chain === 1 ? "прыжок" : card.chain + " прыжка"} по ${(card.chainDmg || (dmgOf(card) || {}).amount || 0) + (card.chainBonus || 0)} на соседа с наименьшим ХП`);
+    if (card.chain) out.push(`цепь: прыгает по соседям (каждый раз на соседа с наименьшим ХП, пока есть куда), каждый прыжок — половина урона по цели${card.chainBonus ? ` +${card.chainBonus}` : ""}`);
     if (card.ricochet) out.push(`рикошет${card.ricochet > 1 ? " ×" + card.ricochet : ""}: сосед цели по выбранному направлению ${(card.ricoDmg || (dmgOf(card) || {}).amount || 0) + (card.ricoBonus || 0)}`);
     if (card.donor) out.push(`вмерджены ${donorNames(card)}`);
     const kw = [];
     if (card.power) kw.push("Power"); if (card.ex) kw.push("Exhaust"); if (card.innate) kw.push("Innate"); if (card.retain) kw.push("Удержание");
     if (kw.length) out.push(kw.join(", "));
-    (card.mfx || []).forEach((f) => { if (f && f.text) out.push(`${SIDE[f.side] || ""} ${f.text}`); }); // эффекты мерджа (видно на странице «Карты»)
+    (card.mfx || []).forEach((f) => { if (f && f.text) out.push(`${SIDE[f.side] || ""} ${f.do && f.do.flat !== undefined && card.avgMerge ? "Мердж: удар = среднее с отданной картой" : f.text}`); }); // эффекты мерджа (видно на странице «Карты»)
     return out;
   }
   const SIDE = { in: "🟩", out: "🟥", both: "🟪" };
@@ -344,7 +347,7 @@ BP.Wide = (function () {
     if (!on(state)) return;
     (c.effects || []).forEach((e) => {
       const t = effText(c, e);
-      const ic = Object.assign({}, BP.Wide2 ? BP.Wide2.ICON : {}, { str: "💪", tough: "🛡️", critReady: "💥", mark: "🎯", missEnemy: "🌫", barrier: "🔰", thorns: "🌵", keepBlock: "🧱", mergeStr: "🤝", aoeBonus: "🔥", critShift: "🗡", fade: "🩸", pushOut: "💨" })[e.type];
+      const ic = Object.assign({}, BP.Wide2 ? BP.Wide2.ICON : {}, { str: "💪", tough: "🛡️", critReady: "💥", mark: "🎯", missEnemy: "🌫", barrier: "🔰", thorns: "🌵", keepBlock: "🧱", mergeStr: "🤝", aoeBonus: "🔥", critShift: "🗡", pushOut: "💨" })[e.type];
       if (ic && t) add({ icon: ic, value: e.amount ? "+" + e.amount : e.now ? "+" + e.now : "", face: true, short: t, long: t.charAt(0).toUpperCase() + t.slice(1) + "." });
     });
     if (c.dmgFromBlock) add({ icon: "🧱", face: true, short: "урон = броня", long: "Урон карты = текущая броня героя (плюс урон карты, если он есть)." });
@@ -352,13 +355,13 @@ BP.Wide = (function () {
     if (c.critMult) add({ icon: "💥", value: "×" + c.critMult, face: true, short: `крит ×${c.critMult}`, long: `Крит этой картой ×${c.critMult} вместо ×2.` });
     if (c.perHand) add({ icon: "🂠", value: "×", face: true, short: "урон × карт в руке", long: "Урон карты умножается на число карт в руке героя (без неё самой)." });
     if (c.perBone) add({ icon: "🦴", value: "+" + c.perBone, face: true, short: `+${c.perBone} за Кость`, long: `+${c.perBone} урона за каждую Кость героя.` });
-    if (c.chain) add({ icon: "🌩", value: (c.chainDmg || (dmgOf(c) || {}).amount || 0) + (c.chainBonus || 0), face: true, short: "цепь", long: "После удара прыгает на соседнего врага с наименьшим ХП." });
+    if (c.chain) add({ icon: "🌩", value: "½", face: true, short: "цепь", long: "После удара прыгает по соседям: каждый раз на соседа с наименьшим ХП, пока есть куда. Каждый прыжок — половина урона по цели (с критом)." });
     if (c.power) add({ icon: "◆", face: true, short: "Power", long: "Эффект на весь бой. После розыгрыша карта уходит до конца боя. Не мерджится." });
     if (c.ex && !c.power) add({ icon: "🔥", face: true, short: "Exhaust", long: "После розыгрыша карта уходит до конца боя." });
     if (c.retain) add({ icon: "📌", face: true, short: "Удержание", long: "Не сбрасывается в конце хода." });
     if (c.innate) add({ icon: "☝", face: true, short: "Innate", long: "Всегда в первой руке боя." });
     if (c.noMerge && !c.power) add({ icon: "⛔", face: true, short: "не мерджится", long: "Эту карту нельзя отдать и в неё нельзя вмерджить." });
-    (c.mfx || []).forEach((fx) => add({ icon: SIDE[fx.side] || "🟩", face: true, cls: "mfx-" + fx.side, short: fx.text, long: `Эффект мерджа (${SIDE[fx.side]} ${SIDE_LONG[fx.side]}): ${fx.text}.` }));
+    (c.mfx || []).forEach((fx) => { const t = fx.do && fx.do.flat !== undefined && c.avgMerge ? "Мердж: удар = среднее с отданной картой" : fx.text; add({ icon: SIDE[fx.side] || "🟩", face: true, cls: "mfx-" + fx.side, short: t, long: `Эффект мерджа (${SIDE[fx.side]} ${SIDE_LONG[fx.side]}): ${t}.` }); });
     if (c.donor) add({ icon: "★", value: c.merged > 1 ? "×" + c.merged : "", short: `вмерджены ${donorNames(c)}`, long: `В карту вмерджили ${donorNames(c)}: урон и эффекты уже прибавлены. После розыгрыша карты распадутся.${(c.fired || []).length ? " Сработало: " + firedText(c) + "." : ""}` });
   }
 
@@ -375,5 +378,5 @@ BP.Wide = (function () {
   }
 
   return { SNAP, on, initCard, addFx, mergeable, mergeBlock, mergeInto, rebuild, release, release0, afterMerge, exhaustPlayed, applyEffect, blockFirst,
-    turnStart, turnEnd, fightStart, handRoom, effText, textExtra, tipParts, rewardFx, kindOf, addStr, SIDE, multi, firedText, donorNames };
+    turnStart, turnEnd, fightStart, handRoom, effText, textExtra, tipParts, rewardFx, kindOf, typeOf, addStr, SIDE, multi, firedText, donorNames };
 })();

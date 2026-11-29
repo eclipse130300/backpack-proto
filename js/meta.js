@@ -71,6 +71,8 @@ BP.Meta = (function () {
         if (e.type === "damage" || e.type === "block" || e.type === "blockSelf") e.amount = plus(e.amount, u.up);
       });
       bump(card.effects); if (card.alt) bump(card.alt.effects);
+      // правки 29.11: карта Силы/Стойкости без урона и брони — Сила/Стойкость ×2 за каждое Усиление (Фокус +2 → +4)
+      if (!hasDB(card)) (card.effects || []).forEach((e) => { if (e.type === "str" || e.type === "tough") e.amount *= Math.pow(2, u.up); });
     }
     if (u.cheaper) card.cost = Math.max(0, card.cost - u.cheaper);
     if (u.draw) card.upDraw = u.draw;
@@ -89,7 +91,11 @@ BP.Meta = (function () {
     if (u.ignorecover) card.ignoreCover = true;
     if (u.generous) card.generous = true;
     if (u.capup) card.capUp = u.capup; // 28.11: «Размах» — кап мерджа (число, не счётчик)
-    if (u.extra) card.extraDmg = (card.extraDmg || 0) + 2 * u.extra; // 28.11: «Доп. урон»
+    if (u.extra) card.extraDmg = (card.extraDmg || 0) + 2 * u.extra; // 28.11 → 29.11: «Чистый урон»
+    if (u.permerge) card.perMerge = 2 * u.permerge; // правки 29.11: +2 за мердж пати в этот ход
+    if (u.perskill) card.perSkill = 2 * u.perskill; //   +2 за скилл пати в этот ход
+    if (u.perdraw) card.perDraw = 3 * u.perdraw;    //   +3 за карту, взятую сверх обычного добора
+    if (u.multimerge) card.multiMerge = true;       //   «Безлимитный мердж»
     if (u.cleanse) card.upCleanse = true;
     if (u.drawfree) card.drawFree = true;
     if (u.mfx && u.mfx.length && BP.Wide) BP.Wide.addFx(state, card, u.mfx); // wide-range: эффекты мерджа из наград
@@ -129,7 +135,7 @@ BP.Meta = (function () {
     const m = M(state), u = spec.ups || {};
     if (!m.multiUpgrade && Object.keys(u).length) return false;
     switch (id) {
-      case "up": return hasDB(c);
+      case "up": return hasDB(c) || (c.effects || []).some((e) => e.type === "str" || e.type === "tough");
       case "gift": return !(BP.Wide && BP.Wide.on(state)) && giftOptions(state, c).length > 0; // wide-range: даров нет
       case "draw": case "inspire": case "killenergy": case "echo": return !u[id] && (id === "inspire" || id === "killenergy" ? hasDmg(c) : true);
       case "feed": case "freemerge": case "generous": return !u[id] && !!c.gift;
@@ -145,7 +151,9 @@ BP.Meta = (function () {
       case "sharp": return hasDmg(c) && !!c.weapon && !c.alwaysCrit && (state.config.weapons[c.weapon] || {}).critEvery > (c.sharpPerm || 0) + 1;
       case "awaken": return !c.evolve && hasDmg(c) && evolutions(state, c).length > 0;
       case "ignorecover": return c.attack === "melee" && !c.ignoreCover && hasDmg(c);
-      case "capup": return !u.capup && capFlat(c) !== null && capFlat(c) < 4; // есть плашка «максимум +N» меньше +4
+      case "capup": return !!(state.config.tests.merge || {}).multiDonor && !u.capup && capFlat(c) !== null && capFlat(c) < 4; // есть плашка «максимум +N» меньше +4 (29.11: только при нескольких донорах)
+      case "permerge": case "perskill": case "perdraw": return !u[id] && hasDmg(c) && !c.power;
+      case "multimerge": return !(state.config.tests.merge || {}).multiDonor && !u.multimerge && !!BP.Wide && BP.Wide.mergeable(c);
       case "extra": return hasDmg(c) && !c.power;
       case "cleanse": return !u.cleanse && !hasDmg(c) && !c.power && !c.unplayable;
       case "drawfree": return !u.drawfree && c.cost > 0 && !c.innate;

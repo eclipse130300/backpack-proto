@@ -176,7 +176,7 @@ BP.RunMap = (function () {
   }
 
   function makeEncounter(state, n) {
-    const m = state.config.meta, fc = m.fights[n.type], wv = m.waves, fl = pickFlavor(m, n.type);
+    const m = state.config.meta, fc = m.fights[n.type], wv = m.waves, crowd = BP.Wide3 && BP.Wide3.crowdFlavor(state, n.type), fl = crowd || pickFlavor(m, n.type); // 29.11: толпа раз в 3–4 боя
     const first = rand(wv[(fl && fl.first) || fc.first || "first"]);
     const rest = [];
     for (let i = 1; i < fc.waves; i++) rest.push(rand(wv[(fl && fl.next) || "next"]));

@@ -249,11 +249,26 @@ BP.Gifts = (function () {
       areaHits.forEach((h) => {
         const e = byUid(h.enemy), n = e && BP.Hex.neighbor(e.col, e.row, dir, r.cols, r.rows);
         const nb = n && BP.Cards.enemyAt(state, n.col, n.row);
-        if (nb && !done.has(nb.uid)) { done.add(nb.uid); push(nb, card.wr ? ((card.ricoDmg || amount) + (card.ricoBonus || 0)) * rico : up(amount * rico)); }
+        const cm = card.wr && hits.some((x) => x.crit && x.enemy === h.enemy) ? (card.critMult || r.critMultiplier || 2) : 1; // 29.11: рикошет с критом
+        if (nb && !done.has(nb.uid)) { done.add(nb.uid); push(nb, card.wr ? ((card.ricoDmg || amount) + (card.ricoBonus || 0)) * rico * cm : up(amount * rico)); }
       });
     }
     src = "chain";
-    if (card.chain) {
+    if (card.chain && card.wr) { // правки 29.11: Разряд прыгает по соседям, пока есть куда; каждый прыжок — половина урона по цели (с критом)
+      const t = target || {}, first = card.target === "enemy" ? byUid(t.enemy) : t.cell ? BP.Cards.enemyAt(state, t.cell.col, t.cell.row) : null;
+      const main = first ? hits.filter((h) => h.enemy === first.uid && h.src !== "chain").reduce((a, h) => a + h.amount, 0) : 0;
+      const jump = Math.ceil(main * 0.5 - 1e-9) + (card.chainBonus || 0), crit = hits.some((h) => h.crit && first && h.enemy === first.uid);
+      const hit = new Set(hits.map((h) => h.enemy));
+      let cur = first;
+      while (cur && jump > 0) {
+        const next = BP.Hex.neighbors(cur.col, cur.row, r.cols, r.rows).map((nb) => BP.Cards.enemyAt(state, nb.col, nb.row))
+          .filter((e) => e && e.alive && !hit.has(e.uid)).sort((a, b) => a.hp - b.hp)[0];
+        if (!next) break;
+        hit.add(next.uid);
+        hits.push({ enemy: next.uid, amount: jump, nb: !!card.ignoreBlock, ab: !!card.armorBreak, crit, critReason: crit ? "оружие" : "", src, step: stepOf(card, src) });
+        cur = next;
+      }
+    } else if (card.chain) {
       const hit = new Set(areaHits.map((h) => h.enemy));
       const t = target || {};
       let cur = card.target === "enemy" ? (byUid(t.enemy) || null) : t.cell || null;

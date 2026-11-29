@@ -31,7 +31,7 @@ BP.BigCard = (function () {
   function desc(state, hero, card, act) {
     if (card.junk) return "Мусор от врага. Сыграть нельзя.";
     const base = [], gain = [], dn = BP.CardFx.damageNow(state, hero, card);
-    if (dn) base.push(`Наносит <span class="${dn.v > dn.base ? "dmg-up" : dn.v < dn.base ? "dmg-down" : ""}">${dn.v}</span> урона${dn.hits > 1 ? ` ${dn.hits} раза` : ""}`);
+    if (dn) base.push(`Наносит <span class="${dn.v > dn.base ? "dmg-up" : dn.v < dn.base ? "dmg-down" : ""}">${dn.v}</span>${dn.pure ? ` <span class="pure">+💜${dn.pure}</span>` : ""} урона${dn.hits > 1 ? ` ${dn.hits} раза` : ""}`);
     const sum = (types) => (card.effects || []).filter((e) => types.includes(e.type)).reduce((a, e) => a + e.amount, 0);
     const toHero = card.target === "hero" || card.target === "ally";
     const b1 = sum(toHero ? ["block"] : ["block", "blockSelf", "blockHero"]), b2 = toHero ? sum(["blockSelf", "blockHero"]) : 0;
@@ -46,13 +46,14 @@ BP.BigCard = (function () {
   function html(state, hero, card, opts) {
     opts = opts || {};
     const kind = card.power ? "power" : BP.Wide && BP.Wide.on(state) ? BP.Wide.kindOf(card) : BP.Cards.kind(card);
+    const ty = BP.Wide && BP.Wide.on(state) ? BP.Wide.typeOf(card) : null; // правки 29.11: Атака / Защита / Скилл
     const kc = BP.Icons.KIND_COLOR[BP.Cards.kind(card)] || "#888";
     const act = BP.CardFx.active(state, hero, card), pot = BP.CardFx.potential(state, card);
-    const type = `${KIND[kind] || "Карта"}${card.attack && ATTACK_SHORT[card.attack] ? " · " + ATTACK_SHORT[card.attack] : ""}`;
-    const merge = pot.length ? `<div class="bc-merge"><div class="bc-sec">Мердж</div>${pot.map((x) => `<div class="bc-mfx">${x.fxSay}</div>`).join("")}</div>` : "";
+    const type = `${ty ? ty.name : KIND[kind] || "Карта"}${card.attack && ATTACK_SHORT[card.attack] ? " · " + ATTACK_SHORT[card.attack] : ""}`;
+    const merge = pot.length ? `<div class="bc-merge"><div class="bc-sec">Мердж</div>${pot.map((x) => `<div class="bc-mfx">${BP.CardFx.sword(x.fxSay)}</div>`).join("")}</div>` : "";
     return `<div class="bigcard k-${esc(kind)}" style="--kc:${kc}">
       <div class="bc-head"><span class="bc-cost">${card.cost}⚡</span><span class="bc-name">${esc(card.name)}</span></div>
-      <div class="bc-type">${esc(type)}</div>
+      <div class="bc-type ${ty ? "t-" + ty.id : ""}">${esc(type)}</div>
       <div class="bc-art">${BP.Icons.svg(card.icon || "bash")}</div>
       <div class="bc-text">${desc(state, hero, card, act)}</div>
       ${opts.highlight || ""}

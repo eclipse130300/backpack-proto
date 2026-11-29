@@ -18,7 +18,7 @@ BP.Cards = (function () {
     (card.effects || []).forEach((e) => {
       switch (e.type) {
         case "damage": {
-          parts.push(`${e.amount} урона${e.hits > 1 ? ` ×${e.hits}` : ""}${areaLabel(card) ? " " + areaLabel(card) : ""}${card.extraDmg ? `, доп. урон ${card.extraDmg}` : ""}`);
+          parts.push(`${e.amount} урона${e.hits > 1 ? ` ×${e.hits}` : ""}${areaLabel(card) ? " " + areaLabel(card) : ""}${card.extraDmg ? `, +${card.extraDmg} чистого` : ""}`);
           break;
         }
         case "block": parts.push(`${e.amount} блока${card.target === "hero" || card.target === "ally" ? " цели" : ""}`); break;
@@ -200,6 +200,12 @@ BP.Cards = (function () {
     return out;
   }
 
+  // Улучшения-синергии (правки 29.11): урон атаки растёт от того, что пати сделала в этот ход
+  function synergy(state, card) {
+    const ts = state.turnStats || {};
+    return (card.perMerge || 0) * (ts.mergesTotal || 0) + (card.perSkill || 0) * (ts.skills || 0) + (card.perDraw || 0) * (ts.extraDraw || 0);
+  }
+
   function weakness(hero) {
     return (hero.debuffs || []).reduce((s, d) => s + (d.type === "weak" ? d.amount : 0), 0);
   }
@@ -212,7 +218,7 @@ BP.Cards = (function () {
     const targets = areaTargets(state, hero, card, target);
     // + Сила (js/mech.js). wide-range: Сила ×strMult (Тяжёлый удар), урон = броня героя (Удар щитом), массовки + Сила стихий
     const per = card.perHand ? hero.hand.filter((c) => c.uid !== card.uid).length : 1; // Разряд колчана: × карт в руке
-    const base = Math.max(0, dmgEff.amount * per + (card.perBone ? (hero.bones || 0) * card.perBone : 0) + (card.dmgFromBlock ? hero.block || 0 : 0) - weakness(hero) + (hero.dmgBuff || 0) * (card.strMult || 1) + (card.attack === "aoe" ? hero.aoeBonus || 0 : 0) + (card.arcane ? hero.arcane || 0 : 0) + (card.extraDmg || 0)); // 28.11: Доп. урон; 27.11: Чародейство (Магическая стрела)
+    const base = Math.max(0, dmgEff.amount * per + (card.perBone ? (hero.bones || 0) * card.perBone : 0) + (card.dmgFromBlock ? hero.block || 0 : 0) - weakness(hero) + (hero.dmgBuff || 0) * (card.strMult || 1) + (card.attack === "aoe" ? hero.aoeBonus || 0 : 0) + (card.arcane ? hero.arcane || 0 : 0) + synergy(state, card)); // 27.11: Чародейство (Магическая стрела); 29.11: Сплочённость / Сноровка / Натиск
     const areaHits = targets.map((t) => ({ enemy: t.e.uid, amount: Math.ceil(base * t.f - 1e-9) })); // до крита — для Повтора
     const crit = card.weapon && !card.weak ? hero.crit[card.weapon] : null; // слабые удары не двигают крит и не критуют (18.10)
     const every = crit ? Math.max(1, crit.every - (card.sharpPerm || 0)) : 0; // beta-meta: «Острота» — крит этой картой на N ударов раньше
@@ -238,6 +244,8 @@ BP.Cards = (function () {
           src: zone ? "blast" : "card", step: zone && BP.Gifts ? BP.Gifts.stepOf(card, "blast") : 0 });
       });
     }
+    // правки 29.11: Чистый урон — отдельный удар к каждому удару по каждой цели: мимо блока и брони, без крита и множителей
+    if (card.extraDmg > 0) hits.slice().forEach((h) => { if (h.src === "card") hits.push({ enemy: h.enemy, amount: card.extraDmg, nb: true, ab: false, crit: false, critReason: "", src: "pure", step: 0, pure: true }); });
     if (BP.Gifts && BP.Gifts.hasExtra(card)) BP.Gifts.extraHits(state, hero, card, target, areaHits, base, hits);
     // Показ по порядку (только для глаз, 19.10): сначала сама карта, потом дары в порядке первого мерджа (hit.step)
     hits.forEach((h, i) => { h.i = i; });
@@ -307,5 +315,5 @@ BP.Cards = (function () {
     return "coop";
   }
 
-  return { mergeCost, kind, text, tags, has, checkTarget, areaCells, nativeCells, zoneCells, areaOffCells, areaEnemies, areaTargets, computeHits, preview, mergeInto, canMerge, enemyAt, weakness, isExposed, critInfo, rotatable, areaLabel };
+  return { mergeCost, kind, text, tags, has, checkTarget, areaCells, nativeCells, zoneCells, areaOffCells, areaEnemies, areaTargets, computeHits, preview, synergy, mergeInto, canMerge, enemyAt, weakness, isExposed, critInfo, rotatable, areaLabel };
 })();

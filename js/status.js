@@ -4,8 +4,21 @@
 window.BP = window.BP || {};
 
 BP.Status = (function () {
+  // Благословения (правки 29.11): перманентные бонусы забега — награды элиток герою (h.perm) и всей пати (state.run.relics).
+  //   Как тринкеты: золотые значки на фишке героя, наведи — что дают.
+  function blessings(state, h) {
+    const out = [], U = (state.config.meta || {}).upgrades || {}, pm = h.perm || {};
+    const add = (icon, name, text) => out.push({ icon, name, text, bless: true });
+    if (pm.dmg) add("💪", `Благословение: Сила +${pm.dmg}`, `Навсегда: каждая атака героя наносит на ${pm.dmg} урона больше (с начала каждого боя).`);
+    if (pm.block) add("🛡", `Благословение: Стойкость +${pm.block}`, `Навсегда: каждая карта защиты героя даёт на ${pm.block} брони больше.`);
+    if (pm.maxHp > 0) add("❤", `Благословение: ХП +${pm.maxHp}`, `Навсегда: +${pm.maxHp} к макс. ХП героя.`);
+    if (pm.startBlock) add("⛨", `Благословение: Закалка +${pm.startBlock}`, `Навсегда: +${pm.startBlock} брони в начале каждого боя.`);
+    Object.keys((state.run && state.run.relics) || {}).forEach((id) => { const u = U[id]; if (u) add(u.icon, `Благословение пати: ${u.name}`, `Всей пати навсегда: ${u.text}.`); });
+    return out;
+  }
+
   function hero(state, h) {
-    const out = [], add = (icon, name, text, bad) => out.push({ icon, name, text, bad: !!bad });
+    const out = blessings(state, h), add = (icon, name, text, bad) => out.push({ icon, name, text, bad: !!bad });
     if (h.out) add("⛓", "Выведен", "Выведен из игры на этот ход: не берёт карт и не ходит.", true);
     if (h.disableNext) add("⛓", "Выведен в след. ход", "В следующий ход герой не берёт карт и не ходит.", true);
     (h.debuffs || []).forEach((d) => {
@@ -24,9 +37,7 @@ BP.Status = (function () {
     if (h.keepBlock) add("🧱", "Несокрушимость", "Блок героя не сгорает в конце хода.");
     if (h.mergeStr) add("🤝", `Ярость товарищей ${h.mergeStr}`, `Каждый мердж в карту героя даёт +${h.mergeStr} Силы на бой.`);
     if (h.aoeBonus) add("🔥", `Стихии +${h.aoeBonus}`, `Все массовки героя наносят на ${h.aoeBonus} урона больше.`);
-    if (h.fade && h.fade.left) add("🩸", `Угасание −${h.fade.per}`, `В начале каждого из следующих ${h.fade.left} ходов −${h.fade.per} Силы.`, true);
-    if (h.bones) add("🦴", `Кости ${h.bones}`, "Копятся за убитых врагов, их тратят карты Костей.");
-    if (h.blood) add("🩸", `Кровь ${h.blood}`, "Сколько ХП герой потерял в этом бою — столько карты Крови могут вылечить.");
+    if (h.necro) add("💀", "Некромантия", "Весь урон атаками героя — костяной: копится на врагах, на пороге враг лопается и бьёт соседей.");
     if (h.quiver) add("🏹", `Колчан ${h.quiver}`, "Копится картами Накопителя, его тратят «Разряд колчана» и подобные.");
     return out;
   }
@@ -42,6 +53,7 @@ BP.Status = (function () {
     if (e.missAll) add("🌫", "Ослеплён", "В этот ход промахивается всеми ударами.");
     if (e.weakNext) add("🥀", "Слабость", "Его следующий удар вдвое слабее.");
     if (e.deathMark) add("☠", "Метка смерти", "Умрёт в этот ход — герой получит Кости.");
+    if (BP.Wide3) BP.Wide3.statuses(state, e, add); // правки 29.11: счётчики Крови и Костей
     if (BP.Foes2) BP.Foes2.statuses(state, e, add); // правки 26.11: пассивки (Сон, Ритуал, Панцирь, Шипы, Деление, Споры, Злость)
     const tr = BP.Wide2 && BP.Wide2.trapAt(state, e.col, e.row);
     if (tr) add(BP.Wide2.TRAP[tr.kind].icon, BP.Wide2.TRAP[tr.kind].name, "Ловушка лучника на этой клетке.");
@@ -52,10 +64,10 @@ BP.Status = (function () {
   // Значки статусов. who: "hero" | "enemy", id — uid врага или id героя (для подсказки)
   function chips(list, who, id) {
     const esc = BP.UIGame.esc;
-    return list.map((x, i) => `<span class="st-chip ${x.bad ? "bad" : ""}" data-tip="status" data-who="${who}" data-sid="${esc(id)}" data-idx="${i}">${x.icon}${shortName(x) ? `<b>${esc(shortName(x))}</b>` : ""}</span>`).join("");
+    return list.map((x, i) => `<span class="st-chip ${x.bad ? "bad" : ""} ${x.bless ? "bless" : ""}" data-tip="status" data-who="${who}" data-sid="${esc(id)}" data-idx="${i}">${x.icon}${shortName(x) ? `<b>${esc(shortName(x))}</b>` : ""}</span>`).join("");
   }
   // На значке — число статуса (Сила +2 → «+2»), без числа — ничего (только иконка)
-  function shortName(x) { const m = x.name.match(/[+−-]?\d+%?/); return m ? m[0] : ""; }
+  function shortName(x) { const m = x.name.match(/[+−-]?\d+%?(\/\d+)?/); return m ? m[0] : ""; }
 
   function tip(state, el) {
     const h = el.dataset.who === "hero" && state.heroes.find((x) => x.id === el.dataset.sid);
@@ -65,5 +77,5 @@ BP.Status = (function () {
     return x ? `<div class="tip-title">${x.icon} ${BP.UIGame.esc(x.name)}</div><div>${BP.UIGame.esc(x.text)}</div>` : null;
   }
 
-  return { hero, enemy, chips, tip };
+  return { hero, enemy, chips, tip, blessings };
 })();

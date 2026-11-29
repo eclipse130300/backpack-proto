@@ -215,6 +215,7 @@ BP.Foes2 = (function () {
     if (p.thorns) add("🌵", `Шипы ${p.thorns}`, `Герой, ударивший его картой, получает ${p.thorns} урона.`, true);
     if (p.split && !e.didSplit) { const k = state.config.enemies[p.split] || {}; add("🫧", "Деление", `На половине ХП делится на двух «${k.name || p.split}» с его текущим ХП.`); }
     if (p.spores) { const D = BP.Foes.DEBUFF[p.spores.status] || {}; add("🍄", "Споры", `Умирая, вешает всем героям «${D.name || p.spores.status}» на ${p.spores.turns} хода.`, true); }
+    if (p.steady) add("🗿", "Стойкий", "Ослепление (Дымовая завеса, дым) снимает только один его удар, а не все.", true); // правки 29.11
     if (p.enrage) add("😡", `Злость ${p.enrage}`, `Каждый раз, когда герой играет НЕ атаку, получает +${p.enrage} Силы.`, true);
   }
 

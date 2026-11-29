@@ -8,7 +8,7 @@
 // =====================================================================
 window.GAME_CONFIG = {
   // Версия конфига. Если поменялась, старые «Настройки» хоста из браузера не применяются (иначе в них нет новых полей).
-  version: 24,   // wide-range, правки 28.11: новые улучшения (Размах, Доп. урон, Очищение, Ловкость рук), карта «Зазубренная стрела»
+  version: 25,   // wide-range, правки 29.11: Разряд по всем соседям, чистый урон, 1 донор + «Безлимитный мердж», Кровь/Кости через порог, толпы, сильнее враги
 
   // ---------- Базовые правила боя ----------
   rules: {
@@ -30,6 +30,7 @@ window.GAME_CONFIG = {
     collisionDamage: 0,          // урон обоим при столкновении (wide-range: 0 — урона нет, только Уязвимость)
     partyHand: 15,               // wide-range (24.11): максимум карт в руках всей пати; добор сверх лимита сгорает (уходит в сброс)
     markBonus: 0.5,              // Метка: следующий удар по врагу +50%
+    threshold: 10,               // правки 29.11: порог Крови и Костей на враге (сработал — половина порога: лечение / осколки соседям)
     weakFactor: 0.5,             // Слабость врага: его ближайшая атака ×0.5
     // 27.11: урон врагов растёт с ходами — бой нельзя тянуть. С хода from каждый ход +per к урону ударов (складывается):
     //   ход 4 — +25%, ход 5 — +50%, ход 6 — +75%… Видно на враге значком «Ярость боя». per: 0 — выключено.
@@ -84,8 +85,15 @@ window.GAME_CONFIG = {
       //   false — все карты союзников видны, мерджить можно прямо им в руку (как раньше).
       deliberate: true,
       // multiDonor — правки 26.11 (тест): true — в одну карту можно вмерджить несколько карт (урон и эффекты складываются);
-      //   false — один донор на карту (как было с 21.11)
-      multiDonor: true },
+      //   массовки и мультиудары тогда получают ровно +N урона за донора (плашки «+4» / «максимум +2»).
+      //   false (правки 29.11, по умолчанию) — один хозяин и один донор. Больше доноров — только у карты с улучшением
+      //   «Безлимитный мердж» (meta.upgrades.multimerge). В массовку и мультиудар урон донора идёт средним:
+      //   удар = (удар хозяина + урон донора) / 2, вверх. Двойной выстрел 3×2 + карта на 10 → 7×2 = 14.
+      multiDonor: false },
+
+    // Debug (правки 29.11): enemyCycle — в подсказке врага список всех его действий по кругу (в финальной игре не будет,
+    //   как в Slay the Spire видно только текущее намерение). Выключить — в «Настройках», группа Debug.
+    debug: { enemyCycle: true },
 
     // Векторные массовки (merge-7, 12.11): у массовки своя фигура (fixedShape у карты); наводишься на клетку,
     // и фигура поворачивается в сторону курсора (6 направлений хекса). Клетки за краем поля пропадают.
@@ -178,10 +186,11 @@ window.GAME_CONFIG = {
   // cond (необязательно) — условие про ДРУГУЮ карту мерджа: cost — стоит ровно N | costMin — стоит N и больше
   //   | kind — "attack" / "block" / "aoe" | otherClass — карта чужого героя | hpBelow — у героя с этой картой ХП ≤ доли
   //   | critReady — у героя с этой картой «Крит готов».
-  // do — что делает. На карту: dmg (+урон), block (+броня), flat (мердж прибавляет РОВНО N урона, а не урон донора),
+  // do — что делает. На карту: dmg (+урон), block (+броня), flat (мердж прибавляет РОВНО N урона, а не урон донора —
+  //   только в режиме «несколько доноров»; при одном доноре удар массовки/мультиудара = среднее хозяина и донора),
   //   crit (эта атака критует), cheaper (−стоимость), retain (Удержание), ricoDmg, rico, chainDmg, barrier,
-  //   durFight (Сила/Стойкость карты — на бой, а не на ход), blockFirst (броня до удара).
-  //   Герою — владельцу карты с плашкой: energy (+энергия сейчас), draw, str {+dur}, tough {+dur}, fadeHold, sharpen;
+  //   durFight (Сила/Стойкость карты — на бой, а не на ход), blockFirst (броня до удара), buffUp (+N к Силе и Стойкости карты).
+  //   Герою — владельцу карты с плашкой: energy (+энергия сейчас), draw, str {+dur}, tough {+dur}, sharpen;
   //   copy (копия этой карты тебе в руку, на 1 дешевле, сгорает после розыгрыша); critMove («Крит готов» переходит союзнику).
   // fixed: true — ограничение, стоит на карте всегда. pool: true — может выпасть наградой любой карте; w — веса по стоимости [0, 1, 2, 3+].
   mergeFx: {
@@ -202,7 +211,8 @@ window.GAME_CONFIG = {
     cost2_str1:    { side: "both", cond: { costMin: 2 },      do: { str: 1, dur: "fight" }, text: "Карта стоит 2+ → +1 Силы на бой" },
     other_str1:    { side: "both", cond: { otherClass: true }, do: { str: 1, dur: "fight" }, text: "Карта другого класса → +1 Силы на бой" },
     hp50_str2:     { side: "both", cond: { hpBelow: 0.5 },    do: { str: 2, dur: "turn" },  text: "ХП героя ≤50% → ещё +2 Силы на ход" },
-    fade_hold:     { side: "both",                            do: { fadeHold: true },       text: "→ Угасание в этот ход не тикает" },
+    // правки 29.11: «Общий порыв» — смерджили с картой за 2+ → Сила и Стойкость карты +1 (на бой: 1 → 2)
+    cost2_buff1:   { side: "both", cond: { costMin: 2 },      do: { buffUp: 1 },            text: "Карта стоит 2+ → Сила и Стойкость карты +1" },
     // 26.11: массовки и мультиудары — мердж даёт ровно N урона (вместо «максимум +2»)
     flat4:         { side: "in",                              do: { flat: 4 },              text: "Мердж: карта получает только +4 урона", fixed: true },
     flat2hit:      { side: "in",                              do: { flat: 2, total: true }, text: "Мердж: максимум +2 урона", fixed: true }, // 27.11: +2 на все удары вместе (2 удара — по +1)
@@ -231,7 +241,8 @@ window.GAME_CONFIG = {
   //   ex: true — Exhaust (после розыгрыша уходит до конца боя) | retain: true — Удержание | innate: true — первая рука боя
   //   noMerge: true — не мерджится | strMult: 3 — Сила действует трижды | dmgFromBlock: true — урон = текущая броня героя (+ урон карты)
   //   critMult: 3 — крит ×3 вместо ×2 | ricochet: 1 — рикошет (направление выбираешь), ricoDmg — урон рикошета (без него = урону карты)
-  //   chain: 1 — цепь (прыжок на соседа цели с наименьшим ХП), chainDmg — урон прыжка
+  //   chain: 1 — цепь (правки 29.11): после удара прыгает по соседям — каждый раз на ещё не битого соседа с наименьшим ХП,
+  //     пока есть куда; каждый прыжок = половина урона по цели (с критом и всем, что усилило удар)
   //   mfx: ["id", …] — эффекты мерджа (из mergeFx выше) | rarity: "common" / "uncommon" / "rare" | build: билды (для страницы «Карты»)
   // effects: damage {amount, hits} | block {amount} (себе, или цели у карт на героя) | blockSelf {amount} | draw {amount} | energy {amount}
   //   push {dir?, far?} — толкнуть (dir — направление; без него выбираешь; far: true — до столкновения) | pushOut — растолкать соседей от клетки
@@ -239,7 +250,7 @@ window.GAME_CONFIG = {
   //   critReady — следующий удар героя критует | mark — Метка на цель (следующий удар по ней +50%)
   //   missEnemy — враг-цель промахивается всеми ударами в этот ход | barrier {amount} — Барьер N (блокирует N любых ударов)
   //   Power: thorns {amount} (Шипы) | keepBlock (броня не сгорает) | mergeStr {amount} (вмерджили в карту героя — +Сила на бой)
-  //          critShift {amount} (счётчик крита −N на бой) | aoeBonus {amount} (массовки героя +урон) | fade {now, per, turns} (Угасание)
+  //          critShift {amount} (счётчик крита −N на бой) | aoeBonus {amount} (массовки героя +урон) | necro (Некромантия: урон атаками — костяной)
   //   stun — оглушить
   //   Этап 2: trap {trap: snare|wire|smoke, amount} — ловушка на клетку | detonate — сработать все ловушки | loseHp {amount} — потерять ХП
   //     lifesteal — вернуть ХП = нанесённому урону (не больше Крови) | boneOnKill {amount} — убил этой картой → +Кости
@@ -262,7 +273,8 @@ window.GAME_CONFIG = {
     w_cleave:   { name: "Рассечь",          cost: 1, icon: "slash",  target: "enemy", attack: "melee", rarity: "common", mfx: ["draw1"], effects: [{ type: "damage", amount: 7 }] },
     w_swordshield: { name: "Щит и меч",     cost: 1, icon: "bash",   target: "enemy", attack: "melee", rarity: "common", build: ["def"], mfx: ["cost1_block3"], effects: [{ type: "damage", amount: 5 }, { type: "blockSelf", amount: 5 }] },
     w_cover:    { name: "Прикрыть",         cost: 1, icon: "cover",  target: "hero", rarity: "common", build: ["def"], mfx: ["def_block3"], effects: [{ type: "block", amount: 7 }] },
-    w_warcry:   { name: "Боевой клич",      cost: 1, icon: "taunt",  target: "none", ex: true, rarity: "common", build: ["str", "ber"], mfx: ["cost2_fight"], effects: [{ type: "str", amount: 1, dur: "turn", party: true }] },
+    // правки 29.11: Сила на ход — дешёвая и сильная (как в StS: 0⚡, +2), у карт за 0 эффект мерджа — Удержание
+    w_warcry:   { name: "Боевой клич",      cost: 0, icon: "taunt",  target: "none", ex: true, rarity: "common", build: ["str", "ber"], mfx: ["retain_both"], effects: [{ type: "str", amount: 2, dur: "turn", party: true }] },
     w_wall:     { name: "Стена щитов",      cost: 2, icon: "shield", target: "self", rarity: "common", build: ["def"], mfx: ["def_block3"], effects: [{ type: "block", amount: 14 }] },
     // 26.11: защита для наград — кооперативная броня (себе и союзнику)
     w_guard:    { name: "Строй",            cost: 1, icon: "cover",  target: "hero", rarity: "common", build: ["def"], mfx: ["retain_both"], isNew: true, added: "26.11", effects: [{ type: "block", amount: 5 }, { type: "blockSelf", amount: 4 }] },
@@ -274,10 +286,10 @@ window.GAME_CONFIG = {
     w_comrades: { name: "Ярость товарищей", cost: 2, icon: "unity",  target: "none", power: true, rarity: "rare", build: ["str"], effects: [{ type: "mergeStr", amount: 1 }] },
     w_heavy:    { name: "Тяжёлый удар",     cost: 2, icon: "crush",  target: "enemy", attack: "melee", strMult: 3, rarity: "uncommon", build: ["str"], mfx: ["cost2_str1"], effects: [{ type: "damage", amount: 12 }] },
     w_feed:     { name: "Подпитка",         cost: 1, icon: "slash",  target: "enemy", attack: "melee", rarity: "common", build: ["str"], mfx: ["other_str1"], effects: [{ type: "damage", amount: 6 }] },
-    w_frenzy:   { name: "Боевое безумие",   cost: 2, icon: "rush",   target: "none", power: true, rarity: "uncommon", build: ["ber"], effects: [{ type: "fade", now: 8, per: 3, turns: 3 }] },
-    w_dash:     { name: "Рывок",            cost: 0, icon: "rush",   target: "enemy", attack: "melee", ex: true, rarity: "common", build: ["ber"], mfx: ["fade_hold"], effects: [{ type: "damage", amount: 6 }] },
+    // правки 29.11: «Боевое безумие» и Угасание убраны из игры; у Рывка эффект мерджа — Удержание
+    w_dash:     { name: "Рывок",            cost: 0, icon: "rush",   target: "enemy", attack: "melee", ex: true, rarity: "common", build: ["ber"], mfx: ["retain_both"], effects: [{ type: "damage", amount: 6 }] },
     w_flurry:   { name: "Шквал ударов",     cost: 2, icon: "slash",  target: "enemy", attack: "melee", rarity: "uncommon", build: ["ber", "str"], mfx: ["flat2hit"], effects: [{ type: "damage", amount: 3, hits: 4 }] },
-    w_second:   { name: "Второе дыхание",   cost: 1, icon: "unity",  target: "none", rarity: "common", build: ["ber", "str"], mfx: ["hp50_str2"], effects: [{ type: "str", amount: 4, dur: "turn" }] },
+    w_second:   { name: "Второе дыхание",   cost: 0, icon: "unity",  target: "none", rarity: "common", build: ["ber", "str"], mfx: ["retain_both"], effects: [{ type: "str", amount: 3, dur: "turn" }] }, // 29.11: 1⚡ +4 → 0⚡ +3
     w_anger:    { name: "Злость",           cost: 1, icon: "unity",  target: "none", ex: true, rarity: "common", build: ["str"], mfx: ["cost2_str1"], effects: [{ type: "str", amount: 2, dur: "fight" }] },
 
     // ===== Лучник: Крит (этап 1) + клей. Накопитель и Ловушки — этап 2 =====
@@ -286,17 +298,18 @@ window.GAME_CONFIG = {
     a_defend:   { name: "Уворот",             cost: 1, icon: "cover",  target: "self", rarity: "common", mfx: ["retain_both"], effects: [{ type: "block", amount: 4 }] }, // 27.11: лучнику меньше брони (5 → 4)
     a_heavy:    { name: "Тяжёлая стрела",     cost: 2, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "common", mfx: ["cost2_energy1"], isNew: true, added: "26.11", effects: [{ type: "damage", amount: 11 }] },
     a_retreat:  { name: "Отходной выстрел",   cost: 1, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "common", build: ["crit"], mfx: ["def_block3"], isNew: true, added: "26.11", effects: [{ type: "damage", amount: 4 }, { type: "blockSelf", amount: 3 }] },
-    a_cloak:    { name: "Плащ теней",         cost: 2, icon: "cover",  target: "self", rarity: "uncommon", mfx: ["energy1"], isNew: true, added: "26.11", effects: [{ type: "block", amount: 8 }, { type: "draw", amount: 1 }] },
+    a_cloak:    { name: "Плащ теней",         cost: 1, icon: "cover",  target: "self", rarity: "uncommon", mfx: ["energy1"], isNew: true, added: "26.11", effects: [{ type: "block", amount: 6 }, { type: "draw", amount: 1 }] }, // 29.11: добор дешевле — 2⚡ 8 → 1⚡ 6
     a_bounce:   { name: "Отскок",             cost: 1, icon: "knock",  target: "enemy", attack: "ranged", rarity: "common", build: ["trap"], mfx: ["draw1"], effects: [{ type: "damage", amount: 3 }, { type: "push" }] },
     a_aimed:    { name: "Прицельный выстрел", cost: 1, icon: "aim",    target: "enemy", attack: "ranged", rarity: "common", build: ["crit"], mfx: ["atk_dmg2"], effects: [{ type: "damage", amount: 6 }, { type: "mark" }] },
-    a_quick:    { name: "Быстрый выстрел",    cost: 0, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "common", build: ["acc"], mfx: ["atk_dmg2"], effects: [{ type: "damage", amount: 3 }, { type: "draw", amount: 1 }] }, // 27.11: копия на −1⚡ у карты за 0 бесполезна
+    a_quick:    { name: "Быстрый выстрел",    cost: 0, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "common", build: ["acc"], mfx: ["retain_both"], effects: [{ type: "damage", amount: 3 }, { type: "draw", amount: 1 }] }, // 27.11: копия на −1⚡ у карты за 0 бесполезна
     a_rico:     { name: "Рикошетная стрела",  cost: 1, icon: "pierce", target: "enemy", attack: "ranged", ricochet: 1, rarity: "common", mfx: ["cost1_rico2", "atk_rico1"], effects: [{ type: "damage", amount: 4 }] },
     a_roll:     { name: "Перекат",            cost: 1, icon: "cover",  target: "self", rarity: "common", mfx: ["retain_both"], effects: [{ type: "block", amount: 7 }] },
     a_double:   { name: "Двойной выстрел",    cost: 1, icon: "arrows", target: "enemy", attack: "ranged", rarity: "common", build: ["crit"], mfx: ["flat2hit"], effects: [{ type: "damage", amount: 3, hits: 2 }] },
     a_hone:     { name: "Заточка стрел",      cost: 1, icon: "aim",    target: "none", power: true, rarity: "uncommon", build: ["crit"], effects: [{ type: "critShift", amount: 1 }] },
     a_cold:     { name: "Хладнокровие",       cost: 1, icon: "aim",    target: "none", rarity: "common", build: ["crit"], mfx: ["atk_dmg2"], effects: [{ type: "critReady" }] },
-    // 28.11: Доп. урон (extraDmg) — эффект карты: +N к каждому удару (массовка — каждой цели). В мердже переходит целиком,
-    //   кап массовок/мультиударов на него НЕ действует (Зазубренная стрела в Шквал ударов → каждый из 4 ударов +2)
+    // правки 29.11: Чистый урон (extraDmg, бывший «Доп. урон») — +N к каждому удару (массовка — каждой цели). Ничем не блокируется
+    //   (мимо блока и брони врага) и ни на что не реагирует (ни Сила, ни крит, ни Слабость). В мердже переходит целиком,
+    //   ограничений мерджа на него нет (Зазубренная стрела в Шквал ударов → каждый из 4 ударов +2 чистого). На карте: «3 + 💜2».
     a_barbed:   { name: "Зазубренная стрела", cost: 1, icon: "arrow",  target: "enemy", attack: "ranged", extraDmg: 2, rarity: "uncommon", build: ["crit"], isNew: true, added: "28.11", effects: [{ type: "damage", amount: 3 }] },
     a_pass:     { name: "Передача прицела",   cost: 1, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "uncommon", build: ["crit"], mfx: ["crit_move"], effects: [{ type: "damage", amount: 4 }] },
     a_heart:    { name: "Выстрел в сердце",   cost: 3, icon: "aim",    target: "enemy", attack: "ranged", critMult: 3, rarity: "rare", build: ["crit"], mfx: ["cost1_crit"], effects: [{ type: "damage", amount: 14 }] },
@@ -322,46 +335,48 @@ window.GAME_CONFIG = {
     m_frost:    { name: "Ледяная стрела",     cost: 1, icon: "bolt",    target: "enemy", attack: "ranged", rarity: "common", mfx: ["cost1_block3"], isNew: true, added: "26.11", effects: [{ type: "damage", amount: 6 }] }, // 27.11: магу без брони (было 4 урона + 4 брони)
     m_aegis:    { name: "Эгида",              cost: 2, icon: "barrier", target: "none", rarity: "uncommon", build: ["def"], mfx: ["def_block3"], isNew: true, added: "26.11", effects: [{ type: "blockParty", amount: 6 }] },
     m_arc:      { name: "Огненное кольцо",    cost: 2, icon: "fire",    target: "cell", attack: "aoe", area: "shape", fixedShape: "tri", isNew: true, added: "27.11", rarity: "common", build: ["aoe"], mfx: ["flat4"], effects: [{ type: "damage", amount: 5 }] },
-    m_focus:    { name: "Сосредоточение",     cost: 1, icon: "purify",  target: "none", rarity: "common", mfx: ["cheaper"], effects: [{ type: "draw", amount: 2 }] },
-    m_spark:    { name: "Разряд",             cost: 1, icon: "bolt",    target: "enemy", attack: "ranged", chain: 1, chainDmg: 7, rarity: "common", mfx: ["atk_chain2"], effects: [{ type: "damage", amount: 7 }] }, // 27.11: 5 → 7, прыжок 3 → 7
+    m_focus:    { name: "Сосредоточение",     cost: 0, icon: "purify",  target: "none", rarity: "common", mfx: ["retain_both"], effects: [{ type: "draw", amount: 2 }] }, // 29.11: добор дешевле — 1⚡ → 0⚡
+    m_spark:    { name: "Разряд",             cost: 1, icon: "bolt",    target: "enemy", attack: "ranged", chain: 1, rarity: "common", mfx: ["atk_chain2"], effects: [{ type: "damage", amount: 7 }] }, // 27.11: 5 → 7; 29.11: прыжки по всем соседям по 50%
     m_barrier:  { name: "Барьер",             cost: 1, icon: "barrier", target: "hero", rarity: "uncommon", mfx: ["cost2_barrier"], effects: [{ type: "barrier", amount: 1 }] },
     m_ward:     { name: "Чародейский щит",    cost: 1, icon: "barrier", target: "self", rarity: "common", mfx: ["draw1"], effects: [{ type: "block", amount: 6 }] },
     m_wedge:    { name: "Огненный клин",      cost: 2, icon: "flames",  target: "cell", attack: "aoe", area: "shape", fixedShape: "deep3", rarity: "common", build: ["aoe"], mfx: ["flat4"], effects: [{ type: "damage", amount: 6 }] },
     m_blast:    { name: "Взрыв",              cost: 2, icon: "nova",    target: "cell", attack: "aoe", area: "adjacent", rarity: "uncommon", build: ["aoe", "trap"], mfx: ["flat4"], effects: [{ type: "damage", amount: 5 }, { type: "pushOut" }] },
     m_elements: { name: "Сила стихий",        cost: 1, icon: "fire",    target: "none", power: true, rarity: "uncommon", build: ["aoe"], effects: [{ type: "aoeBonus", amount: 2 }] },
-    m_power:    { name: "Фокус",              cost: 1, icon: "unity",   target: "none", rarity: "common", build: ["aoe"], mfx: ["aoe_str1"], effects: [{ type: "str", amount: 2, dur: "turn" }] },
-    // этап 2: Кровь — тратит своё ХП и возвращает его выплатами (лечение только в пределах Крови = ХП, потерянного в этом бою)
-    m_bleed:    { name: "Кровопускание",      cost: 0, icon: "flames",  target: "none", rarity: "common", build: ["blood"], effects: [{ type: "loseHp", amount: 3 }, { type: "energy", amount: 1 }, { type: "draw", amount: 1 }] },
-    m_bloodbolt:{ name: "Кровавая стрела",    cost: 1, icon: "fire",    target: "enemy", attack: "ranged", rarity: "common", build: ["blood"], mfx: ["hp50_dmg5"], effects: [{ type: "loseHp", amount: 2 }, { type: "damage", amount: 9 }] },
-    m_pact:     { name: "Пакт крови",         cost: 1, icon: "unity",   target: "none", power: true, rarity: "uncommon", build: ["blood"], effects: [{ type: "bloodPact", amount: 1 }] },
-    m_harvest:  { name: "Жатва",              cost: 2, icon: "fire",    target: "enemy", attack: "ranged", rarity: "rare", build: ["blood"], mfx: ["atk_heal3"], effects: [{ type: "damage", amount: 10 }, { type: "lifesteal" }] },
-    // этап 2: Кости — копятся за убитых врагов, выплаты их тратят
-    m_bonespear:{ name: "Костяное копьё",     cost: 1, icon: "bolt",    target: "enemy", attack: "ranged", rarity: "common", build: ["bone"], mfx: ["bone_kill"], effects: [{ type: "damage", amount: 6 }, { type: "boneOnKill", amount: 1 }] },
-    m_deathmark:{ name: "Метка смерти",       cost: 1, icon: "aim",     target: "enemy", rarity: "common", build: ["bone"], effects: [{ type: "deathMark", amount: 2 }] },
-    m_boneshield:{ name: "Костяной щит",      cost: 1, icon: "barrier", target: "self", rarity: "common", build: ["bone"], mfx: ["block3_both"], effects: [{ type: "boneBlock", base: 3, per: 3 }] },
-    m_bonestorm:{ name: "Костяной шторм",     cost: 2, icon: "nova",    target: "cell", attack: "aoe", area: "shape", fixedShape: "tri", perBone: 2, rarity: "rare", build: ["bone", "aoe"], mfx: ["flat4"], effects: [{ type: "damage", amount: 4 }, { type: "spendBones" }] },
-    m_necro:    { name: "Некромантия",        cost: 2, icon: "purify",  target: "none", power: true, rarity: "rare", build: ["bone"], effects: [{ type: "necro", amount: 1 }] },
+    // правки 29.11: Фокус — 0⚡ +2 Силы на ход (Усиление → +4, как Flex в StS), эффект мерджа — Удержание (был «в массовку → +1 Силы»)
+    m_power:    { name: "Фокус",              cost: 0, icon: "unity",   target: "none", rarity: "common", build: ["str"], mfx: ["retain_both"], effects: [{ type: "str", amount: 2, dur: "turn" }] },
+    // правки 29.11: Кровь и Кости — через порог. Атака с blood: true / bone: true вешает на врага счётчик и копит в нём
+    //   нанесённый урон. Счётчик дошёл до rules.threshold (10) — срабатывает и сбрасывается в 0:
+    //   Кровь — герой, который добил счётчик до порога, лечится на половину порога (5 ХП);
+    //   Кости — враг «лопается»: каждый соседний враг получает половину порога (5) костяного урона (может лопнуть и он — гирлянда).
+    //   Некромантия (Power) — любой урон атаками героя становится костяным.
+    m_bloodbolt:{ name: "Кровавая стрела",    cost: 1, icon: "fire",    target: "enemy", attack: "ranged", blood: true, rarity: "common", build: ["blood"], mfx: ["atk_dmg2"], isNew: true, added: "29.11", effects: [{ type: "damage", amount: 6 }] },
+    m_needles:  { name: "Кровавые иглы",      cost: 1, icon: "flames",  target: "enemy", attack: "ranged", blood: true, rarity: "common", build: ["blood"], mfx: ["flat2hit"], isNew: true, added: "29.11", effects: [{ type: "damage", amount: 3, hits: 3 }] },
+    m_cut:      { name: "Надрез",             cost: 0, icon: "aim",     target: "enemy", rarity: "uncommon", build: ["blood"], mfx: ["retain_both"], isNew: true, added: "29.11", effects: [{ type: "bloodMark", amount: 5 }] },
+    m_bonespear:{ name: "Костяное копьё",     cost: 1, icon: "bolt",    target: "enemy", attack: "ranged", bone: true, rarity: "common", build: ["bone"], mfx: ["atk_dmg2"], isNew: true, added: "29.11", effects: [{ type: "damage", amount: 7 }] },
+    m_bonehail: { name: "Костяной град",      cost: 2, icon: "nova",    target: "enemy", attack: "ranged", bone: true, rarity: "uncommon", build: ["bone"], mfx: ["flat2hit"], isNew: true, added: "29.11", effects: [{ type: "damage", amount: 4, hits: 3 }] },
+    m_necro:    { name: "Некромантия",        cost: 3, icon: "purify",  target: "none", power: true, rarity: "rare", build: ["bone"], isNew: true, added: "29.11", effects: [{ type: "necro" }] },
     m_meteor:   { name: "Метеор",             cost: 3, icon: "fire",    target: "cell", attack: "aoe", area: "shape", fixedShape: "tri", ex: true, rarity: "rare", build: ["aoe"], mfx: ["flat4"], effects: [{ type: "damage", amount: 12 }] }, // 27.11: без «галочек» — 3 клетки
 
     // ===== Общие карты (этап 2): Залп и Жертва — в пуле наград всех героев (meta.extraPool) =====
     n_order:    { name: "Приказ полководца",  cost: 3, icon: "taunt",   target: "none", ex: true, noMerge: true, rarity: "rare", build: ["volley"], effects: [{ type: "costDownTurn", amount: 1 }] },
-    n_prep:     { name: "Подготовка",         cost: 1, icon: "oath",    target: "none", rarity: "common", build: ["volley"], mfx: ["draw1"], effects: [{ type: "drawDiscard", draw: 3, discard: 1 }] },
-    n_regroup:  { name: "Перегруппировка",    cost: 0, icon: "oath",    target: "none", ex: true, rarity: "common", build: ["volley"], effects: [{ type: "draw", amount: 2 }] },
+    n_prep:     { name: "Подготовка",         cost: 0, icon: "oath",    target: "none", rarity: "common", build: ["volley"], mfx: ["retain_both"], effects: [{ type: "drawDiscard", draw: 2, discard: 1 }] }, // 29.11: 1⚡ возьми 3 → 0⚡ возьми 2
+    n_regroup:  { name: "Перегруппировка",    cost: 0, icon: "oath",    target: "none", ex: true, rarity: "common", build: ["volley"], mfx: ["retain_both"], effects: [{ type: "draw", amount: 2 }] },
     n_giveall:  { name: "Отдать всё",         cost: 0, icon: "unity",   target: "ally", ex: true, noMerge: true, rarity: "uncommon", build: ["sac"], effects: [{ type: "giveEnergy" }] },
     n_offer:    { name: "Подношение",         cost: 1, icon: "unity",   target: "ally", rarity: "common", build: ["sac"], mfx: ["other_draw1"], effects: [{ type: "burnGive", amount: 2 }] },
     // ===== Мусорные карты от врагов (правки 26.11): замешиваются в колоду героя, в награды не попадают =====
     // unplayable — сыграть нельзя | ethereal — если осталась в руке в конце хода, исчезает до конца боя
     junk_daze:  { name: "Оглушение",          cost: 0, icon: "stun",    target: "none", unplayable: true, ethereal: true, noMerge: true, junk: true, rarity: "common", effects: [] },
-    n_rally:    { name: "Общий порыв",        cost: 1, icon: "taunt",   target: "none", rarity: "common", build: ["str"], mfx: ["cost2_fight"], effects: [{ type: "str", amount: 1, dur: "turn", party: true }, { type: "tough", amount: 1, dur: "turn", party: true }] }
+    // правки 29.11: на бой (было на ход); смерджили с картой за 2+ → +2 на бой
+    n_rally:    { name: "Общий порыв",        cost: 1, icon: "taunt",   target: "none", rarity: "common", build: ["str"], mfx: ["cost2_buff1"], effects: [{ type: "str", amount: 1, dur: "fight", party: true }, { type: "tough", amount: 1, dur: "fight", party: true }] }
   },
 
   // ---------- Оружие (wide-range: только счётчик крита и принадлежность карт герою) ----------
   // critEvery — крит раз в N ударов картами этого оружия; счётчик живёт весь бой. 0 — без крита.
   // cards — все карты героя (пул наград и колода). Стартовая колода — meta.start.
   weapons: {
-    sword: { name: "Меч",   kind: "weapon", icon: "w_sword", critEvery: 4, cards: { w_strike: 1, w_defend: 1, w_ram: 1, w_cleave: 1, w_swordshield: 1, w_cover: 1, w_warcry: 1, w_wall: 1, w_guard: 1, w_bash: 1, w_unbreak: 1, w_spikes: 1, w_stance: 1, w_temper: 1, w_comrades: 1, w_heavy: 1, w_feed: 1, w_frenzy: 1, w_dash: 1, w_flurry: 1, w_second: 1, w_anger: 1 } },
+    sword: { name: "Меч",   kind: "weapon", icon: "w_sword", critEvery: 4, cards: { w_strike: 1, w_defend: 1, w_ram: 1, w_cleave: 1, w_swordshield: 1, w_cover: 1, w_warcry: 1, w_wall: 1, w_guard: 1, w_bash: 1, w_unbreak: 1, w_spikes: 1, w_stance: 1, w_temper: 1, w_comrades: 1, w_heavy: 1, w_feed: 1, w_dash: 1, w_flurry: 1, w_second: 1, w_anger: 1 } },
     bow:   { name: "Лук",   kind: "weapon", icon: "w_bow",   critEvery: 3, cards: { a_shot: 1, a_defend: 1, a_heavy: 1, a_retreat: 1, a_cloak: 1, a_bounce: 1, a_aimed: 1, a_quick: 1, a_rico: 1, a_double: 1, a_hone: 1, a_cold: 1, a_pass: 1, a_barbed: 1, a_heart: 1, a_rain: 1, a_smoke: 1, a_quiver: 1, a_patience: 1, a_string: 1, a_volley: 1, a_snare: 1, a_wire: 1, a_smoketrap: 1, a_detonate: 1 } },
-    staff: { name: "Посох", kind: "weapon", icon: "w_staff", critEvery: 4, cards: { m_bolt: 1, m_frost: 1, m_arc: 1, m_focus: 1, m_spark: 1, m_barrier: 1, m_wedge: 1, m_blast: 1, m_elements: 1, m_power: 1, m_meteor: 1, m_bleed: 1, m_bloodbolt: 1, m_pact: 1, m_harvest: 1, m_bonespear: 1, m_deathmark: 1, m_bonestorm: 1, m_necro: 1 } }
+    staff: { name: "Посох", kind: "weapon", icon: "w_staff", critEvery: 4, cards: { m_bolt: 1, m_frost: 1, m_arc: 1, m_focus: 1, m_spark: 1, m_barrier: 1, m_wedge: 1, m_blast: 1, m_elements: 1, m_power: 1, m_meteor: 1, m_bloodbolt: 1, m_needles: 1, m_cut: 1, m_bonespear: 1, m_bonehail: 1, m_necro: 1 } }
   },
 
   // ---------- Герои ----------
@@ -420,29 +435,33 @@ window.GAME_CONFIG = {
     //   spores {status, turns} — Споры: умирая, вешает статус всем героям
     //   sleep N, metal M — спит N своих ходов (просыпается раньше, если получил урон по ХП); пока спит — +M брони каждый ход
     //   enrage N — Злость: каждый раз, когда герой играет НЕ атаку, враг получает +N Силы
+    //   steady: true — Стойкий (правки 29.11): Ослепление (Дымовая завеса, дым) снимает только один его удар, а не все
     //   stagger: true — одинаковые враги в бою начинают с разных действий (по очереди)
-    ghoul:   { name: "Упырь",        hp: 38, armor: 0,  melee: true,  actions: [{ type: "attack", damage: 8 }, { type: "attack", damage: 5, armor: 5 }] },
+    ghoul:   { name: "Упырь",        hp: 38, armor: 0,  melee: true,  actions: [{ type: "attack", damage: 9 }, { type: "attack", damage: 6, armor: 6 }] },
     hound:   { name: "Гончая",       hp: 20, armor: 0,  melee: true,  actions: [{ type: "attack", damage: 5 }, { type: "attack", damage: 6 }] },
     archer:  { name: "Костяной лучник", hp: 24, armor: 0, melee: false, actions: [{ type: "attack", damage: 6 }, { type: "attack", damage: 3, hits: 2 }] },
     // 27.11 (спайки как в StS): одни враги бьют ровно (Гончая, Упырь, лучник), другие замахиваются и бьют очень больно.
     //   Числа — база, в забеге ×enemyDmg (0.75): замах Громилы 40 → ~30 по герою.
-    brute:   { name: "Громила",      hp: 56, armor: 10, melee: true,  actions: [{ type: "attack", damage: 7, armor: 6 }, { type: "charge" }, { type: "attack", damage: 40 }] },
+    // правки 29.11: толстые враги, которые остаются одни, — не чучело: бьют и одновременно бронируются, бьют по нескольким
+    //   героям, выводят героя из игры, после замаха — серия ударов. passive steady («Стойкий») — Ослепление (Дымовая завеса)
+    //   снимает только один удар, а не все.
+    brute:   { name: "Громила",      hp: 56, armor: 10, melee: true,  passive: { steady: true }, actions: [{ type: "attack", damage: 8, armor: 8 }, { type: "attack", damage: 7, targets: 2 }, { type: "charge" }, { type: "attack", damage: 11, hits: 4 }] },
     cultist: { name: "Культист",     hp: 32, armor: 0,  melee: false, role: "special", actions: [{ type: "ritual", str: 2, once: true }, { type: "attack", damage: 6 }] },
     hexer:   { name: "Ведьма",       hp: 28, armor: 0,  melee: false, role: "special", actions: [{ type: "debuff", status: "weak", amount: 3, turns: 2 }, { type: "attack", damage: 7 }, { type: "debuff", status: "entangle", turns: 1 }, { type: "attack", damage: 7 }, { type: "debuff", status: "frail", turns: 2, targets: 2 }] },
     warden:  { name: "Страж",        hp: 40, armor: 8,  melee: true,  role: "special", actions: [{ type: "guard", armor: 10 }, { type: "attack", damage: 7 }] },
     beetle:  { name: "Жук-панцирник", hp: 22, armor: 0, melee: true,  role: "special", passive: { curl: 7 }, actions: [{ type: "attack", damage: 6 }, { type: "grow", str: 2 }, { type: "attack", damage: 6 }] },
     spiker:  { name: "Колючник",     hp: 28, armor: 0,  melee: true,  role: "special", passive: { thorns: 3 }, actions: [{ type: "attack", damage: 7 }, { type: "block", amount: 8 }] },
-    slime:   { name: "Большой слизень", hp: 64, armor: 0, melee: true, role: "special", passive: { split: "slime_s" }, actions: [{ type: "attack", damage: 9 }, { type: "charge" }, { type: "attack", damage: 26 }] },
+    slime:   { name: "Большой слизень", hp: 64, armor: 0, melee: true, role: "special", passive: { split: "slime_s", steady: true }, actions: [{ type: "attack", damage: 9 }, { type: "charge" }, { type: "attack", damage: 10, hits: 3 }] },
     slime_s: { name: "Малый слизень", hp: 20, armor: 0, melee: true,  actions: [{ type: "attack", damage: 5 }, { type: "debuff", status: "weak", amount: 2, turns: 1 }] },
     fungus:  { name: "Споровик",     hp: 24, armor: 0,  melee: true,  role: "special", passive: { spores: { status: "hvuln", turns: 2 } }, actions: [{ type: "attack", damage: 6 }, { type: "grow", str: 3 }] },
     shaman:  { name: "Шаман",        hp: 28, armor: 0,  melee: false, role: "special", actions: [{ type: "heal", amount: 10 }, { type: "attack", damage: 5 }] },
     eye:     { name: "Око",          hp: 30, armor: 0,  melee: false, role: "special", passive: { stagger: true }, actions: [{ type: "junk", card: "junk_daze", n: 2, targets: 1 }, { type: "attack", damage: 9 }] },
     // элиты
-    nob:     { name: "Бешеный гнолл", hp: 90, armor: 0, melee: true,  role: "special", passive: { enrage: 2 }, actions: [{ type: "attack", damage: 13 }, { type: "debuff", status: "hvuln", turns: 2 }, { type: "attack", damage: 7, hits: 4 }] },
-    sleeper: { name: "Спящий страж", hp: 95, armor: 0,  melee: true,  role: "special", passive: { sleep: 3, metal: 8 }, actions: [{ type: "attack", damage: 17 }, { type: "attack", damage: 17 }, { type: "debuff", status: "weak", amount: 2, turns: 2, targets: 3 }] },
-    golem:   { name: "Каменный голем", hp: 130, armor: 12, melee: false, role: "special", actions: [{ type: "attack", damage: 6, targets: 3 }, { type: "charge" }, { type: "attack", damage: 44 }, { type: "block", amount: 14 }] },
+    nob:     { name: "Бешеный гнолл", hp: 90, armor: 0, melee: true,  role: "special", passive: { enrage: 2, steady: true }, actions: [{ type: "attack", damage: 14 }, { type: "debuff", status: "hvuln", turns: 2, targets: 2 }, { type: "attack", damage: 8, hits: 4 }] },
+    sleeper: { name: "Спящий страж", hp: 95, armor: 0,  melee: true,  role: "special", passive: { sleep: 3, metal: 8, steady: true }, actions: [{ type: "attack", damage: 16, armor: 8 }, { type: "disable", targets: 1 }, { type: "attack", damage: 9, hits: 2, targets: 2 }, { type: "debuff", status: "weak", amount: 2, turns: 2, targets: 3 }] },
+    golem:   { name: "Каменный голем", hp: 130, armor: 12, melee: false, role: "special", passive: { steady: true }, actions: [{ type: "attack", damage: 6, targets: 3 }, { type: "attack", damage: 10, armor: 12 }, { type: "disable", targets: 1 }, { type: "charge" }, { type: "attack", damage: 11, hits: 4 }] },
     // Жрец (финальный босс): выводит героя из игры на ход, призывает гончих, бьёт по нескольким героям.
-    priest:  { name: "Падший жрец",  hp: 66, armor: 10, melee: false, role: "special", actions: [{ type: "attack", damage: 12 }, { type: "disable", targets: 1 }, { type: "summon", enemy: "hound", n: 1 }, { type: "attack", damage: 7, targets: 3, armor: 10 }, { type: "buff", str: 2 }, { type: "charge" }, { type: "attack", damage: 22, targets: 2 }] }
+    priest:  { name: "Падший жрец",  hp: 66, armor: 10, melee: false, role: "special", passive: { steady: true }, actions: [{ type: "attack", damage: 12 }, { type: "disable", targets: 1 }, { type: "summon", enemy: "hound", n: 1 }, { type: "attack", damage: 7, targets: 3, armor: 10 }, { type: "buff", str: 2 }, { type: "charge" }, { type: "attack", damage: 22, targets: 2 }] }
   },
 
 
@@ -498,7 +517,8 @@ window.GAME_CONFIG = {
     // Тексты — для экрана наград и окна «Улучшения». Поведение — js/meta.js (apply) и engine.js.
     // 27.11: тексты короткие (как на карте: «урон карты ×2, Экзост»), подробности — в подсказках
     upgrades: {
-      up:          { tier: "common",   on: "card",  icon: "⬆", name: "Усиление",      text: "+50% урона или брони — или +3, по переключателю upgradeMode" },
+      // правки 29.11: у карт Силы/Стойкости без урона и брони Усиление удваивает Силу/Стойкость (Фокус +2 → +4, как Flex в StS)
+      up:          { tier: "common",   on: "card",  icon: "⬆", name: "Усиление",      text: "+50% урона или брони — или +3, по переключателю upgradeMode; у карт Силы — Сила ×2" },
       gift:        { tier: "common",   on: "card",  icon: "🎁", name: "Дар",           text: "карта получает постоянный дар; при мердже он уходит вместе с остальными дарами" },
       draw:        { tier: "common",   on: "card",  icon: "🂠", name: "Добор",         text: "сыграл — возьми карту" },
       inspire:     { tier: "common",   on: "card",  icon: "✨", name: "Воодушевление", text: "следующая атака пати +50%" },
@@ -526,8 +546,15 @@ window.GAME_CONFIG = {
       // правки 28.11: «Размах» — кап мерджа массовки / мультиудара (плашка «максимум +N») поднимается до +4 / +6 / +8
       //   по типу боя, в котором выпало (capByKind). Не складывается — остаётся лучшее
       capup:       { tier: "uncommon", tiers: ["rare"], on: "card",  icon: "📈", name: "Размах",        text: "мердж в эту карту даёт до +N урона" },
-      // правки 28.11: «Доп. урон» — эффект карты: +2 к каждому удару, в мердже переходит целиком (кап массовок не режет)
-      extra:       { tier: "common",   on: "card",  icon: "➕", name: "Доп. урон",     text: "+2 урона каждым ударом" },
+      // правки 28.11 → 29.11: «Чистый урон» (было «Доп. урон») — +2 к каждому удару мимо блока и брони, ни на что не реагирует,
+      //   в мердже переходит целиком
+      extra:       { tier: "common",   on: "card",  icon: "💜", name: "Чистый урон",   text: "+2 чистого урона каждым ударом (мимо блока и брони)" },
+      // правки 29.11: синергии — урон атаки растёт от того, что пати сделала в этот ход (только атакам)
+      permerge:    { tier: "uncommon", on: "card",  icon: "🤝", name: "Сплочённость",  text: "+2 урона за каждый мердж пати в этот ход" },
+      perskill:    { tier: "uncommon", on: "card",  icon: "✦",  name: "Сноровка",      text: "+2 урона за каждый скилл пати в этот ход" },
+      perdraw:     { tier: "uncommon", on: "card",  icon: "🂠", name: "Натиск",        text: "+3 урона за каждую карту, взятую пати сверх обычного добора в этот ход" },
+      // правки 29.11: «Безлимитный мердж» — в эту карту можно вмерджить сколько угодно карт (только в режиме «один донор»)
+      multimerge:  { tier: "uncommon", tiers: ["rare"], on: "card", icon: "♾", name: "Безлимитный мердж", text: "в эту карту можно вмерджить сколько угодно карт" },
       // правки 28.11: редкие — «Очищение» (карты без урона, не Power) и «Ловкость рук»
       cleanse:     { tier: "rare",     on: "card",  icon: "✚", name: "Очищение",      text: "сыграл — с героя снимаются все дебаффы" },
       drawfree:    { tier: "rare",     on: "card",  icon: "🎴", name: "Ловкость рук",  text: "пришла добором посреди хода — стоит 0⚡" },
@@ -561,7 +588,8 @@ window.GAME_CONFIG = {
     hpPerFloor: 0.05,         // + к ХП и броне врагов за каждый этаж
     // правки 27.11 (рост урона с ходами, спайки, меньше брони у героев): урон 0.75 → 0.72. Боты medium: 0.75 — ~62% побед (28 забегов,
     //   шумно: 50% / 83% / 33%), 0.71 — 83% (12), 0.67 — 100% (12). ХП/бой ~9–11%, ходов: стычка ~3.5, бой ~5, элита ~5.5–6, босс ~8.
-    enemyDmg: 0.72,           // множитель урона всех врагов в забеге
+    // правки 29.11 (плейтест до 8-го этажа: «ни одного опасного хода») — враги сильнее, см. tools/balance-log.md
+    enemyDmg: 0.85,           // множитель урона всех врагов в забеге (29.11: 0.72 → 0.85)
     dmgPerFloor: 0.04,        // + к урону врагов за каждый этаж
     // wide-range, правки 25.11: волн больше нет — бой = одна расстановка врагов на ~5–7 ходов, сразу награда.
     // first — из какого списка ниже брать расстановку. В расстановке максимум 1–2 хитрых врага (role: "special").
@@ -579,6 +607,10 @@ window.GAME_CONFIG = {
       thick: { on: ["w3"],       weight: 20, first: "thick", name: "толстые" },
       swarm: { on: ["w2", "w3"], weight: 20, first: "swarm", hp: 0.8, name: "стая" }
     },
+    // правки 29.11: толпа — раз в every боёв (случайно 3 или 4; элита и босс сдвигают её на следующий обычный бой)
+    //   обычный бой — толпа из 6–9 тупых врагов (бьют, защищаются, чередуют), чтобы массовки и Разряд были нужны.
+    //   hp / dmg — множители ХП и урона врагов толпы (их много — каждый слабее).
+    crowd: { every: [3, 4], on: ["w2", "w3"], first: "crowd", hp: 0.6, dmg: 0.55, name: "толпа" },
     // Расстановки (одна на бой). Мили встают вперёд, дальники — за ними.
     // правки 26.11: хитрые враги с первых боёв; бывают бои с одним сильным врагом (Слизень, Голем, Гнолл), с «сильный + миньоны»,
     //   с 2–3 средними; хитрых в расстановке 1–2 (кроме «Трёх Очей» — они одинаковые и ходят по очереди).
@@ -589,7 +621,11 @@ window.GAME_CONFIG = {
       thick: [["brute", "ghoul"], ["brute", "shaman"], ["brute", "hound", "hound"], ["slime", "slime"]],
       swarm: [["hound", "hound", "hound", "hound", "hound"], ["hound", "hound", "hound", "hound", "archer"], ["hound", "hound", "hound", "archer", "archer"], ["fungus", "hound", "hound", "hound", "hound"]],
       elite: [["nob"], ["nob", "hound"], ["sleeper", "archer"], ["golem"], ["eye", "eye", "eye"], ["brute", "warden", "cultist"], ["brute", "ghoul", "hexer"]],
-      boss:  [["priest", "ghoul", "archer"]]
+      boss:  [["priest", "ghoul", "archer"]],
+      // правки 29.11: толпы (meta.crowd) — почти одни тупые враги, 6–9 штук
+      crowd: [["hound", "hound", "hound", "hound", "ghoul", "ghoul", "archer"], ["hound", "hound", "hound", "hound", "hound", "archer", "archer", "ghoul"],
+              ["ghoul", "ghoul", "ghoul", "hound", "hound", "archer", "archer", "archer", "hound"], ["slime_s", "slime_s", "slime_s", "hound", "hound", "ghoul", "archer"],
+              ["hound", "hound", "hound", "ghoul", "ghoul", "archer", "shaman"], ["hound", "hound", "hound", "hound", "hound", "hound", "archer", "archer"]]
     }
   }
 };

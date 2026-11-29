@@ -56,7 +56,7 @@ BP.Wide2 = (function () {
   // ---------- кости ----------
   function onKill(state, e, heroId) {
     if (e.deathMark) { const m = hero(state, e.deathMark.by); if (m) { m.bones = (m.bones || 0) + e.deathMark.n; E().log(state, m.name, `Метка смерти: +${e.deathMark.n} Кости`); } }
-    state.heroes.forEach((h) => { if (h.necro && h.alive && h.id !== heroId) h.bones = (h.bones || 0) + h.necro; });
+
   }
 
   // ---------- выбор карты из руки ----------
@@ -98,6 +98,8 @@ BP.Wide2 = (function () {
   // ---------- эффекты карт ----------
   function applyEffect(state, h, card, ef, tHero, primary, t, hits) {
     const dealt = (hits || []).reduce((s, x) => s + x.amount, 0);
+    const w3 = BP.Wide3 ? BP.Wide3.applyEffect(state, h, card, ef, primary) : null; // правки 29.11: Надрез, Некромантия
+    if (w3 !== null) return w3;
     switch (ef.type) {
       case "trap": {
         if (!t || !t.cell) return "";
@@ -114,7 +116,6 @@ BP.Wide2 = (function () {
       case "deathMark": if (primary && primary.alive) { primary.deathMark = { by: h.id, n: ef.amount }; return `${primary.name}: Метка смерти`; } return "";
       case "boneBlock": { const a = BP.Mech.blockOf(h, ef.base + ef.per * (h.bones || 0)); h.block += a; return `${h.name} +${a} брони (Кости ${h.bones || 0})`; }
       case "spendBones": { const n = h.bones || 0; h.bones = 0; return n ? `потрачено Костей: ${n}` : ""; }
-      case "necro": h.necro = (h.necro || 0) + ef.amount; return `${h.name}: убийства союзников дают Кости`;
       case "quiver": h.quiver = (h.quiver || 0) + ef.amount; return `${h.name}: несыгранные смердженные карты в конце хода дают Силу`;
       case "retainHand": h.retainAll = true; return `${h.name}: рука не сбрасывается в этот ход`;
       case "costDownTurn": state.costDown = (state.costDown || 0) + ef.amount; state.heroes.forEach((x) => x.hand.forEach((c) => costDown(state, c))); return `до конца хода все карты пати −${ef.amount} к стоимости`;
@@ -137,10 +138,12 @@ BP.Wide2 = (function () {
     const n = h.hand.filter((c) => c.donor).length;
     if (n) { BP.Wide.addStr(h, n * h.quiver, "fight"); E().log(state, h.name, `Колчан: +${n * h.quiver} Силы на бой`); }
   }
-  function fightStart(state, h) { Object.assign(h, { blood: 0, pact: 0, bones: 0, necro: 0, quiver: 0, retainAll: false }); }
+  function fightStart(state, h) { Object.assign(h, { blood: 0, pact: 0, bones: 0, necro: false, quiver: 0, retainAll: false }); }
 
   // Текст эффектов этапа 2
   function effText(card, e) {
+    const w3 = BP.Wide3 ? BP.Wide3.effText(card, e) : null;
+    if (w3 !== null) return w3;
     switch (e.type) {
       case "trap": return `ловушка на клетку — ${TRAP[e.trap].name}: ${e.trap === "wire" ? `${e.amount || 12} урона по клетке и 6 соседним` : TRAP[e.trap].text}`;
       case "detonate": return "сработать все ловушки на поле";
@@ -151,7 +154,6 @@ BP.Wide2 = (function () {
       case "deathMark": return `если цель умрёт в этот ход — +${e.amount} Кости`;
       case "boneBlock": return `${e.base} брони + ${e.per} за каждую Кость`;
       case "spendBones": return "Кости тратятся";
-      case "necro": return "враги, убитые союзниками, тоже дают Кость";
       case "quiver": return "в конце хода каждая несыгранная смердженная карта в руке — +1 Силы на бой";
       case "retainHand": return "карты в руке не сбрасываются в этот ход";
       case "costDownTurn": return `до конца хода все карты всей пати стоят на ${e.amount} меньше`;

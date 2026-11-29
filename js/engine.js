@@ -150,7 +150,7 @@ BP.Engine = (function () {
     state.turn++;
     state.fightStats.turns = state.turn;
     state.phase = "players"; state.pool = null; state.actingEnemy = null;
-    state.turnStats = { played: [], damageBy: {}, kills: 0, merges: {}, mergesTotal: 0 };
+    state.turnStats = { played: [], damageBy: {}, kills: 0, merges: {}, mergesTotal: 0, skills: 0, extraDraw: 0 }; // 29.11: skills / extraDraw — js/wide3.js
     { const al = aliveHeroes(state); state.focusHero = al.length ? al[Math.floor(Math.random() * al.length)].id : null; } // фокус врагов (tests.enemyTargeting "C")
     aliveHeroes(state).forEach((h) => {
       if (BP.Mech.heroTurnStart(h)) { h.energy = 0; h.bonusEnergy = 0; log(state, h.name, "выведен из игры на этот ход"); return; } // Жрец
@@ -319,12 +319,14 @@ BP.Engine = (function () {
     // урон считаем до остальных эффектов (чтобы толчок не менял цели)
     state.playSeq = (state.playSeq || 0) + 1; // номер розыгрыша — для показа урона по шагам (js/ui-fx.js)
     const hits = C().computeHits(state, hero, card, t, true);
+    if (BP.Wide3) BP.Wide3.beforePlay(state);
     if (hits.length && state.inspire) { notes.push(`воодушевление +${state.inspire * 50}%`); state.inspire = 0; } // beta-meta: потрачено этой атакой
     if (hits.length) {
       const per = {};
       hits.forEach((h) => {
         const e = state.enemies.find((x) => x.uid === h.enemy);
         hurtEnemy(state, e, h.amount, hero.id, h.crit, h.src, h.step, h.nb, h.ab);
+        if (BP.Wide3) BP.Wide3.onHit(state, hero, card, e, h.amount); // 29.11: Кровь / Кости через порог
         per[e.name] = (per[e.name] || []).concat(h.amount + (h.crit ? "!" : ""));
       });
       hits.forEach((h) => { const e = state.enemies.find((x) => x.uid === h.enemy); if (e) e.mark = false; }); // Метка потрачена
@@ -385,6 +387,7 @@ BP.Engine = (function () {
     BP.Gifts.afterPlay(state, realCard); // merge-7: одноразовый урон от мерджа сгорает (tests.merge.keepDamage: false)
     hero.stats.cards++;
     state.turnStats.played.push({ hero: hero.id, cost: card.cost, card: card.id });
+    if (BP.Wide3) BP.Wide3.onPlayed(state, hero, card); // 29.11: счётчик скиллов пати (Сноровка)
     state.playKills = null;
     if (BP.Foes2) BP.Foes2.onCardPlayed(state, hero, card); // Злость врагов (js/foes2.js)
     entry.detail = notes.filter(Boolean).join("; ");
@@ -522,9 +525,12 @@ BP.Engine = (function () {
     if (it.type === "attack" || it.type === "disable" || it.type === "debuff") state.actingTargets = actual.map((h) => h.id);
     if (it.type === "attack") {
       const missed = [], dmg = e.weakNext ? Math.ceil(it.damage * (state.config.rules.weakFactor || 0.5)) : it.damage; // Слабость
+      // правки 29.11: «Стойкий» враг (passive steady — элиты, толстые) от Ослепления промахивается только одним ударом
+      let steady = !!(e.missAll && e.pass && e.pass.steady);
       actual.forEach((h) => {
-        if (h.miss > 0 || e.missAll) { if (h.miss > 0) h.miss--; missed.push(h.name); fx(state, { k: "hero", hero: h.id, amount: 0, blocked: 0, miss: true }); return; } // Дымовая завеса
+        if (h.miss > 0 || (e.missAll && !steady)) { if (h.miss > 0) h.miss--; missed.push(h.name); fx(state, { k: "hero", hero: h.id, amount: 0, blocked: 0, miss: true }); return; } // Дымовая завеса
         for (let i = 0; i < (it.hits || 1); i++) {
+          if (steady) { steady = false; missed.push(h.name + " (1 удар)"); fx(state, { k: "hero", hero: h.id, amount: 0, blocked: 0, miss: true }); continue; }
           if (h.barrier > 0) { h.barrier--; fx(state, { k: "hero", hero: h.id, amount: 0, blocked: dmg, miss: true }); continue; } // Барьер
           hurtHero(state, h, BP.Foes.heroDmg(h, dmg)); // Уязвимость героя (js/foes.js)
           if (h.thorns && e.alive) hurtEnemy(state, e, h.thorns, h.id); // Шипы

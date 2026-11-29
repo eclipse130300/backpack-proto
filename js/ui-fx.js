@@ -219,7 +219,7 @@ BP.FX = (function () {
         ${s.config.enemies[e.type] && s.config.enemies[e.type].actions.some(BP.Mech.armorAct) ? `<div class="muted small">Раненый (≤50% ХП) выбирает действие с бронёй.</div>` : ""}
         <div class="tip-note ${exposed ? "" : "bad"}">${exposed ? "Открыт: мили-герои могут его бить." : "Прикрыт спереди: мили-герои его не достанут. Нужны дальние атаки, массовки или толчок."}</div>
         <div class="tip-sec">Сейчас</div><div>${intentLong(s, e)}</div>
-        <div class="tip-sec">Действия по кругу</div><ol class="tip-actions">${list}</ol>${passives(s, e)}`;
+        ${(s.config.tests.debug || {}).enemyCycle ? `<div class="tip-sec">Действия по кругу <span class="muted small">(debug)</span></div><ol class="tip-actions">${list}</ol>` : ""}${passives(s, e)}`;
     }
     if (kind === "hero") {
       const h = s.heroes.find((x) => x.id === el.dataset.hero);

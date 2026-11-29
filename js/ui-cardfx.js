@@ -21,9 +21,10 @@ BP.CardFx = (function () {
     const d = dmgOf(c);
     if (!d) return null;
     let v = d.amount;
-    if (hero && !c.dmgFromBlock && !c.perHand) v = Math.max(0, v + (c.extraDmg || 0) + (hero.dmgBuff || 0) * (c.strMult || 1) - BP.Cards.weakness(hero) + (c.attack === "aoe" ? hero.aoeBonus || 0 : 0) + (c.arcane ? hero.arcane || 0 : 0));
+    // правки 29.11: Чистый урон (extraDmg) — отдельно (pure), рядом с основным: «5 + 💜2»; Сплочённость / Сноровка / Натиск — в основной
+    if (hero && !c.dmgFromBlock && !c.perHand) v = Math.max(0, v + (hero.dmgBuff || 0) * (c.strMult || 1) - BP.Cards.weakness(hero) + (c.attack === "aoe" ? hero.aoeBonus || 0 : 0) + (c.arcane ? hero.arcane || 0 : 0) + (state ? BP.Cards.synergy(state, c) : 0));
     const cd = state && state.config.cards[c.id], bd = cd && (cd.effects || []).find((e) => e.type === "damage");
-    return { v, hits: d.hits || 1, base: bd ? bd.amount : d.amount };
+    return { v, hits: d.hits || 1, base: bd ? bd.amount : d.amount, pure: c.extraDmg || 0 };
   }
 
   // ---------- эффекты мерджа ----------
@@ -41,13 +42,13 @@ BP.CardFx = (function () {
     if (n("rico")) return `+${d.rico}↯`;
     if (n("chainDmg")) return `+${d.chainDmg}🌩`;
     if (n("barrier")) return `+${d.barrier}🔰`;
+    if (n("buffUp")) return `+${d.buffUp}💪`;
     if (n("healPlus")) return `+${d.healPlus}❤`;
     if (d.retain) return "📌";
     if (d.copy) return "⧉";
     if (d.crit) return "💥";
     if (d.durFight) return "⏳";
     if (d.blockFirst) return "🛡⇡";
-    if (d.fadeHold) return "🩸⏸";
     if (d.sharpen) return "🗡";
     if (d.critMove) return "💥⇄";
     if (d.boneKill) return "🦴";
@@ -72,6 +73,7 @@ BP.CardFx = (function () {
   // Эффект мерджа словами с мини-иконками (крупная карта): «Карта стоит 2+⚡ → Барьер 🔰 +1»
   function fxSay(fx, card) {
     const d = fx.do || {}, mi = (g) => (g ? `<span class="mi">${esc(g)}</span>` : "");
+    if (d.flat !== undefined && card && card.avgMerge) return `Мердж в карту: удар ${mi("⚔")} = среднее с отданной картой`; // 29.11: один донор
     if (d.flat !== undefined) return `Мердж в карту: максимум ${mi("⚔")} +${capOf(fx, card)} урона`;
     const t = mfxText(fx.text), i = t.indexOf("→");
     let left = i >= 0 ? t.slice(0, i).trim() : "", right = (i >= 0 ? t.slice(i + 1) : t).trim();
@@ -84,6 +86,9 @@ BP.CardFx = (function () {
     return left ? `${left} → ${right}` : right;
   }
   function mfxItem(fx, card) {
+    if ((fx.do || {}).flat !== undefined && card && card.avgMerge) // правки 29.11: один донор — удар массовки/мультиудара средним
+      return { icon: "½⚔", cond: "", word: "урон удара — среднее с отданной", say: "Мердж: удар = среднее с отданной картой", fxSay: fxSay(fx, card),
+        long: "Мердж в эту карту: каждый удар = (удар карты + урон отданной) / 2, вверх, но не меньше удара карты." };
     const fl = (fx.do || {}).flat !== undefined, word = fl ? `максимум +${capOf(fx, card)} урона` : mfxText(fx.text);
     const res = fl ? word : (word.split("→")[1] || word).trim();
     return { icon: fl ? `max+${capOf(fx, card)}⚔` : mfxIcon(fx), cond: hasCond(fx) ? "!" : "", word, say: res.charAt(0).toUpperCase() + res.slice(1),
@@ -106,8 +111,10 @@ BP.CardFx = (function () {
     if (c.area === "shape") { const n = ((c.shapeSteps || (state.config.shapes[c.fixedShape] || {}).steps) || []).length || 3; add("✳", n, `${n} клетки`, `Массовка: бьёт фигуру из ${n} клеток (схема на картинке карты).`, `Бьёт фигуру из ${n} клеток`); }
     else if (AREA[c.area]) add(AREA[c.area][0], "", AREA[c.area][1], AREA[c.area][3], AREA[c.area][2]);
     if (d && d.hits > 1) add("✖", d.hits, `${d.hits} удара`, `Бьёт ${d.hits} раза по ${d.amount}.`, "");
-    if (c.extraDmg) add("➕", c.extraDmg, `Доп. урон ${c.extraDmg}`, `Доп. урон: +${c.extraDmg} к каждому удару (массовка — каждой цели). В мердже переходит целиком, ограничение «максимум +N» на него не действует.`, `+${c.extraDmg} урона каждым ударом`);
-    if (c.chain) { const v = (c.chainDmg || (d || {}).amount || 0) + (c.chainBonus || 0); add("🌩", v, `Цепь ${v}`, `Цепь: после удара прыгает на соседнего врага с наименьшим ХП и бьёт его на ${v}${c.chain > 1 ? ` (прыжков: ${c.chain})` : ""}.`, `Прыгает на соседа: ${v} урона${c.chain > 1 ? ` (×${c.chain})` : ""}`); }
+    if (c.extraDmg) { add("💜", c.extraDmg, `Чистый урон ${c.extraDmg}`, `Чистый урон: +${c.extraDmg} к каждому удару (массовка — каждой цели). Ничем не блокируется — мимо блока и брони — и ни на что не реагирует (ни Сила, ни крит). В мердже переходит целиком.`, `+${c.extraDmg} чистого урона каждым ударом`); out[out.length - 1].noChip = true; } // 29.11: видно в числе урона «5 + 💜2»
+    if (c.blood) add("🩸", "", "Кровь", "Кровь: урон копится на цели. На пороге (10) тот, кто добил, лечится на 5 ХП.", "Копит Кровь на цели");
+    if (c.bone) add("🦴", "", "Кости", "Кости: урон копится на цели. На пороге (10) враг лопается — каждый сосед получает 5 костяного урона.", "Копит Кости на цели");
+    if (c.chain) { const b = c.chainBonus ? ` +${c.chainBonus}` : ""; add("🌩", "½" + b, "Цепь", `Цепь: после удара прыгает по соседям — каждый раз на соседа с наименьшим ХП, пока есть куда. Каждый прыжок — половина урона по цели${b}, с критом.`, `Прыгает по всем соседям: ½ урона${b}`); } // 29.11
     if (c.ricochet) { const v = (c.ricoDmg || (d || {}).amount || 0) + (c.ricoBonus || 0); add("↯", v, `Рикошет ${v}`, `Рикошет: перед ударом выбираешь направление — сосед цели в ту сторону получает ${v}${c.ricochet > 1 ? ` (рикошетов: ${c.ricochet})` : ""}.`, `Рикошет в соседа: ${v} урона${c.ricochet > 1 ? ` (×${c.ricochet})` : ""}`); }
     if (c.alwaysCrit) add("💥", "!", "Крит", "Эта атака критует (урон ×2).", "Всегда крит");
     if (c.strMult > 1) add("💪", "×" + c.strMult, `Сила ×${c.strMult}`, `Сила героя действует на эту карту ${c.strMult} раза.`, `Сила действует ×${c.strMult}`);
@@ -139,7 +146,6 @@ BP.CardFx = (function () {
         case "mergeStr": add("🤝", "+" + n, "Ярость товарищей", `Каждый мердж в карту героя: +${n} Силы на бой.`, `Мердж в твою карту: +${n} Силы`); break;
         case "aoeBonus": add("🔥", "+" + n, `Стихии +${n}`, `Все массовки героя +${n} урона.`, `Массовки +${n} урона`); break;
         case "critShift": add("🗡", "−" + n, "Заточка", `Крит героя на ${n} удар раньше до конца боя.`, `Крит на ${n} раньше`); break;
-        case "fade": add("🩸", "+" + e.now, "Угасание", `Сразу +${e.now} Силы, потом ${e.turns} хода по −${e.per}.`, `+${e.now} Силы, потом слабеет`); break;
         default: {
           if (["damage", "block", "blockSelf", "blockHero"].includes(e.type)) break;
           const t = (BP.Wide2 && BP.Wide2.effText(c, e)) || (BP.Wide && BP.Wide.effText(c, e));
@@ -190,6 +196,8 @@ BP.CardFx = (function () {
         : id === "cheaper" ? `дешевле на ${ups.cheaper}⚡` : id === "capup" ? `мердж в карту даёт до +${ups.capup} урона` : u.text;
       addUp(u.icon, u.name, `${u.name}: ${txt}${u.risk ? `, ${u.risk}` : ""}.`, txt.charAt(0).toUpperCase() + txt.slice(1) + (u.risk ? `, ${u.risk}` : ""));
     });
+    // правки 29.11: Сила героя на атаке — значком меча в зелёной рамке (число урона в углу уже с ней)
+    if (hero && hero.dmgBuff > 0 && dmgOf(c) && !c.dmgFromBlock) out.push({ icon: "⚔", val: "+" + hero.dmgBuff, word: `Сила +${hero.dmgBuff}`, say: `Сила героя: +${hero.dmgBuff} урона`, long: `Сила героя: каждый удар этой картой +${hero.dmgBuff} урона (уже в числе урона).`, gain: "up" });
     if (c.freeNow) addUp("🎴", "0⚡ в этот ход", "Ловкость рук: пришла добором — в этот ход стоит 0⚡.", "В этот ход стоит 0⚡");
     // сработавшие эффекты мерджа (свои и союзника) — уже активны
     const lib = state.config.mergeFx || {}, seen = {};
@@ -214,12 +222,14 @@ BP.CardFx = (function () {
   }
 
   // ---------- html ----------
+  // правки 29.11: «⚔» (два меча, похоже на X) на значках — один жирный меч (.sw, css/style.css)
+  const sword = (html) => String(html).replace(/⚔️?/g, '<i class="sw"></i>');
   function chip(it) {
-    return `<span class="fxchip${it.merge ? " m" : ""}">${it.cond ? `<i class="cnd">!</i>` : ""}${esc(it.icon)}${it.val !== undefined && it.val !== "" ? `<b>${esc(it.val)}</b>` : ""}</span>`;
+    return `<span class="fxchip${it.merge ? " m" : ""}">${it.cond ? `<i class="cnd">!</i>` : ""}${sword(esc(it.icon))}${it.val !== undefined && it.val !== "" ? `<b>${esc(it.val)}</b>` : ""}</span>`;
   }
   // Две рамки (миниатюра и крупная карта — одна разметка, размер задаёт CSS)
   function frames(state, hero, c) {
-    const a = active(state, hero, c), p = potential(state, c);
+    const a = active(state, hero, c).filter((x) => !x.noChip), p = potential(state, c);
     return (a.length ? `<div class="fxrow act">${a.map(chip).join("")}</div>` : "") + (p.length ? `<div class="fxrow pot">${p.map(chip).join("")}</div>` : "");
   }
   // Все значки с подробностями (боковые подсказки)
@@ -227,5 +237,5 @@ BP.CardFx = (function () {
     return active(state, hero, c).map((x) => Object.assign({ kind: "act" }, x)).concat(potential(state, c).map((x) => Object.assign({ kind: "pot" }, x)));
   }
 
-  return { damageNow, active, potential, frames, details, mfxItem, fxSay };
+  return { damageNow, active, potential, frames, details, mfxItem, fxSay, sword };
 })();
