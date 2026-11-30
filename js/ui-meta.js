@@ -89,12 +89,19 @@ BP.UIMeta = (function () {
   }
   function tileHtml(s, h, o) {
     const u = o.type === "up" ? s.config.meta.upgrades[o.up] || {} : null, pv = o.preview;
-    if (o.type === "card" || o.type === "dupe") return { kind: o.type === "card" ? "🂠 Новая карта" : "🂠 Копия карты", html: pv ? BP.BigCard.html(s, h, pv) : "" };
+    if (o.type === "card" || o.type === "dupe") return { kind: o.type === "card" ? (o.sb ? "🦴 Статусный билд: Кости" : o.owned ? "🂠 Новая карта (вторая такая)" : "🂠 Новая карта") : "🂠 Копия карты", html: pv ? BP.BigCard.html(s, h, pv) : "" };
     if (u && (u.on === "hero" || u.on === "party")) return { kind: u.on === "hero" ? "❤ Усиление героя" : "🤝 Всей пати", html: heroBoost(s, h, o) };
-    // 28.11: что даёт улучшение — зелёным в описании карты; эффект мерджа — словами здесь (в синей рамке он не выделен)
-    const f = o.up === "mfx" && (s.config.mergeFx || {})[o.mfx];
-    const hl = `<div class="bc-hl"><b>＋ ${esc(BP.Meta.offerTitle(s, o))}</b>${f ? `<br>${BP.CardFx.fxSay(f, pv)}` : ""}</div>`;
-    return { kind: "⬆ Улучшение карты", html: pv ? BP.BigCard.html(s, h, pv, { highlight: hl, skipUp: o.up }) : "" };
+    // правки 30.11: без отдельной плашки — всё новое написано на самой карте зелёным (описание, эффект мерджа, число урона/брони),
+    //   а в заголовке плитки — что именно добавится («+3 урона», «Новый эффект мерджа», «Добор»)
+    return { kind: upKind(s, o), html: pv ? BP.BigCard.html(s, h, pv, { newFx: o.up === "mfx" ? o.mfx : null, newUp: o.up }) : "" };
+  }
+  function upKind(s, o) {
+    const u = s.config.meta.upgrades[o.up] || {};
+    if (o.up === "up" && o.numText) return "⬆ " + o.numText;
+    if (o.up === "mfx") return "🟦 Новый эффект мерджа";
+    if (o.up === "cheaper") return "⚡ Дешевле на 1⚡";
+    if (o.up === "bone") return "🦴 Урон атаки становится костяным";
+    return `${u.icon || "⬆"} ${u.name}${u.risk ? " (" + u.risk + ")" : ""}`;
   }
   function toggleOpen(heroId) { if (s0 && s0.reward) tabs[s0.reward.id] = heroId; }
   let s0 = null;

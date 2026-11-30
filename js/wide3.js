@@ -56,6 +56,9 @@ BP.Wide3 = (function () {
     switch (ef.type) {
       case "bloodMark": if (primary && primary.alive) { primary.blood = Math.min(thr(state) - 1, (primary.blood || 0) + ef.amount); return `${primary.name}: Кровь ${primary.blood}/${thr(state)}`; } return "";
       case "necro": h.necro = true; return `${h.name}: весь урон его атак — костяной`;
+      // правки 30.11 (Статусные билды): все атаки в руке героя — костяные до конца боя
+      case "boneHand": { let n = 0; (h.hand || []).forEach((c) => { if (c !== card && (c.effects || []).some((x) => x.type === "damage") && !c.bone) { c.bone = true; if (c.wBase) c.wBase.bone = true; n++; } });
+        return `${h.name}: ${n} атак${n === 1 ? "а" : ""} в руке — костяные до конца боя`; }
     }
     return null;
   }
@@ -63,6 +66,7 @@ BP.Wide3 = (function () {
     switch (e.type) {
       case "bloodMark": return `+${e.amount} в счётчик Крови цели`;
       case "necro": return "до конца боя весь урон атаками героя — костяной";
+      case "boneHand": return "все атаки в руке до конца боя — костяные";
     }
     return null;
   }

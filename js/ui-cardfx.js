@@ -45,6 +45,7 @@ BP.CardFx = (function () {
     if (n("barrier")) return `+${d.barrier}🔰`;
     if (n("buffUp")) return `+${d.buffUp}💪`;
     if (n("healPlus")) return `+${d.healPlus}❤`;
+    if (d.dbl) return d.dbl === "dmg" ? "×2⚔" : "×2🛡"; // правки 30.11
     if (d.retain) return "📌";
     if (d.copy) return "⧉";
     if (d.crit) return "💥";
@@ -78,7 +79,7 @@ BP.CardFx = (function () {
     if (d.flat !== undefined) return `Мердж в карту: максимум ${mi("⚔")} +${capOf(fx, card)} урона`;
     const t = mfxText(fx.text), i = t.indexOf("→");
     let left = i >= 0 ? t.slice(0, i).trim() : "", right = (i >= 0 ? t.slice(i + 1) : t).trim();
-    const cg = condIcon(fx), rg = glyph(mfxIcon(fx));
+    const cg = condIcon(fx), rg = (fx.do || {}).dbl ? "" : glyph(mfxIcon(fx)); // 30.11: у «×2 второй карты» число уже в тексте
     left = esc(left);
     if (cg && /⚡$/.test(cg)) left = left.replace(/(\d\+?)(?!.*\d)/, "$1" + mi("⚡")); // «Карта стоит 2+⚡»
     else if (cg) left += " " + mi(cg);
@@ -88,7 +89,7 @@ BP.CardFx = (function () {
   }
   function mfxItem(fx, card) {
     if ((fx.do || {}).aoeTax) return { icon: "⚡", val: "+" + fx.do.aoeTax, cond: "!", word: `мердж сюда +${fx.do.aoeTax}⚡`, say: `Мердж сюда стоит на ${fx.do.aoeTax}⚡ дороже`,
-      fxSay: `Мердж в эту карту стоит на ${fx.do.aoeTax}<span class="mi">⚡</span> дороже — зато урон отданной карты идёт целиком`, long: `Массовка: мердж в неё стоит отдающему на ${fx.do.aoeTax}⚡ больше обычного. Урон отданной карты прибавляется целиком, без капа.` };
+      fxSay: `Мердж в эту карту стоит на ${fx.do.aoeTax}<span class="mi">⚡</span> дороже`, long: `Массовка: мердж в неё стоит отдающему на ${fx.do.aoeTax}⚡ больше обычного. Урон отданной карты прибавляется целиком, без капа.` };
     if ((fx.do || {}).flat !== undefined && card && card.avgMerge) // правки 29.11: один донор — удар массовки/мультиудара средним
       return { icon: "½⚔", cond: "", word: "урон удара — среднее с отданной", say: "Мердж: удар = среднее с отданной картой", fxSay: fxSay(fx, card),
         long: "Мердж в эту карту: каждый удар = (удар карты + урон отданной) / 2, вверх, но не меньше удара карты." };
@@ -191,13 +192,14 @@ BP.CardFx = (function () {
     own(state, hero, c).filter((it) => !(U0.fury && it.icon === "⌛")).forEach((it) => { // «Вспышка» сама пишет «Экзост»
       const k = keyOf(it); it.gain = baseKeys.has(k) ? "base" : preKeys && !preKeys.has(k) ? "merge" : c.upgraded ? "up" : "merge"; out.push(it); });
     // улучшения забега (кроме тех, что уже видны: Удержание, Первая в руке, Доп. урон…)
-    const U = (state.config.meta || {}).upgrades || {}, ups = c.ups || {}, addUp = (icon, word, long, say) => out.push({ icon, val: "", word, long, say: say || word, gain: "up" });
+    const U = (state.config.meta || {}).upgrades || {}, ups = c.ups || {}, addUp = (icon, word, long, say, upId) => out.push({ icon, val: "", word, long, say: say || word, gain: "up", upId });
     Object.keys(ups).forEach((id) => {
       const u = U[id];
       if (!u || !ups[id] || ["retain", "innate", "mfx", "gift", "extra", "ignorecover"].includes(id)) return;
+      if (id === "up" && state.config.meta.numericReward) return; // правки 30.11: Усиление числом — это новое базовое число, отдельной строкой не пишем
       const txt = id === "up" && state.config.meta.numericReward && BP.Meta ? BP.Meta.numText(state, c) + (ups.up > 1 ? ` ×${ups.up}` : "") : id === "up" ? (state.config.meta.upgradeMode === "flat" ? `+${state.config.meta.upFlat || 3} урона или брони` : `+${Math.round((state.config.meta.upPercent || 0.5) * 100 * ups.up)}% урона или брони`)
         : id === "cheaper" ? `дешевле на ${ups.cheaper}⚡` : id === "capup" ? `мердж в карту даёт до +${ups.capup} урона` : u.text;
-      addUp(u.icon, u.name, `${u.name}: ${txt}${u.risk ? `, ${u.risk}` : ""}.`, txt.charAt(0).toUpperCase() + txt.slice(1) + (u.risk ? `, ${u.risk}` : ""));
+      addUp(u.icon, u.name, `${u.name}: ${txt}${u.risk ? `, ${u.risk}` : ""}.`, txt.charAt(0).toUpperCase() + txt.slice(1) + (u.risk ? `, ${u.risk}` : ""), id);
     });
     // правки 29.11: Сила героя на атаке — значком меча в зелёной рамке (число урона в углу уже с ней)
     if (hero && hero.dmgBuff > 0 && dmgOf(c) && !c.dmgFromBlock) out.push({ icon: "⚔", val: "+" + hero.dmgBuff, word: `Сила +${hero.dmgBuff}`, say: `Сила героя: +${hero.dmgBuff} урона`, long: `Сила героя: каждый удар этой картой +${hero.dmgBuff} урона (уже в числе урона).`, gain: "up" });
@@ -222,7 +224,7 @@ BP.CardFx = (function () {
   function potential(state, c) {
     if (!(BP.Wide && BP.Wide.on(state) && BP.Wide.mergeable(c))) return [];
     const fired = new Set((c.fired || []).map((f) => f.id || f.text));
-    return (c.mfx || []).filter((fx) => !fired.has(fx.id) && !fired.has(fx.text) && !(fx.fixed && c.donor) && !((fx.do || {}).retain && c.retain)).map((fx) => mfxItem(fx, c)); // Удержание у удержанной — бессмысленно
+    return (c.mfx || []).filter((fx) => !fired.has(fx.id) && !fired.has(fx.text) && !(fx.fixed && c.donor) && !((fx.do || {}).retain && c.retain)).map((fx) => Object.assign(mfxItem(fx, c), { id: fx.id })); // Удержание у удержанной — бессмысленно
   }
 
   // ---------- html ----------

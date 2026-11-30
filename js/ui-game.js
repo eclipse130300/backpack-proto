@@ -124,15 +124,19 @@ BP.UIGame = (function () {
       const inc = incomingFor(state, h);
       // card-mechanics-1: выведен Жрецом, промах (Дымовая завеса), бафы Силы и Стойкости
       // статусы героя значками (правки 25.11, js/status.js): наведи — что делает, сколько ходов осталось
-      const weak = BP.Status.chips(BP.Status.hero(state, h), "hero", h.id);
+      // правки 30.11: благословения (на весь забег) — строкой НАД фишкой; внизу фишки — статусы на бой, за чертой — на ход
+      const sts = BP.Status.hero(state, h), C = (only) => BP.Status.chips(sts, "hero", h.id, only);
+      const bless = C(["run"]), stF = C(["fight"]), stT = C(["turn"]);
       const tgt = state.actingTargets && state.actingTargets.includes(h.id) ? "targeted" : "";
       html += `<div class="hero token ${lanes ? "lane" + i : ""} ${h.owner === myPid ? "mine" : ""} ${ui.activeHero === h.id ? "active" : ""} ${h.alive ? "" : "dead"} ${tgt}" data-drop="hero" data-tip="hero" data-hero="${h.id}" style="width:${g.width / 3 - 14}px">
         ${portrait(state, h)}
         <div class="tinfo">
           <div class="hname">${esc(h.name)} ${weaponsHtml(state, h)} ${state.phase === "players" && owner ? `<span class="readytag">${owner.ready ? "✅" : "⏳"}</span>` : ""}</div>
           ${hpBar(h)}
-          <div class="stats"><span title="Блок (сгорает после хода врагов)">🛡 ${h.block}</span>${h.startBlock ? `<span title="Стартовый блок — как доп. ХП на бой">⛨ ${h.startBlock}</span>` : ""}${inc ? `<span class="incoming">⚔ ${inc}</span>` : ""}${weak ? `<span class="st-row">${weak}</span>` : ""}</div>
+          <div class="stats"><span title="Блок (сгорает после хода врагов)">🛡 ${h.block}</span>${h.startBlock ? `<span title="Стартовый блок — как доп. ХП на бой">⛨ ${h.startBlock}</span>` : ""}${inc ? `<span class="incoming">⚔ ${inc}</span>` : ""}</div>
         </div>
+        ${bless ? `<div class="bless-row">${bless}</div>` : ""}
+        ${stF || stT ? `<div class="hst-row">${stF}${stF && stT ? `<i class="sep"></i>` : ""}${stT}</div>` : ""}
       </div>`;
     });
     return html + `</div>`;

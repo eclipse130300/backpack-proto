@@ -178,7 +178,7 @@ BP.Wide2 = (function () {
     }
     return null;
   }
-  const ICON = { trap: "🪤", detonate: "💥", loseHp: "🩸", lifesteal: "❤", bloodPact: "🩸", boneOnKill: "🦴", deathMark: "☠", boneBlock: "🦴", spendBones: "🦴", necro: "💀", quiver: "🏹", retainHand: "📌", costDownTurn: "⚡", freeNext: "⚡", drawDiscard: "🂠", giveEnergy: "⚡", burnGive: "🔥" };
+  const ICON = { trap: "🪤", detonate: "💥", loseHp: "🩸", lifesteal: "❤", bloodPact: "🩸", boneOnKill: "🦴", deathMark: "☠", boneBlock: "🦴", spendBones: "🦴", necro: "💀", boneHand: "🦴", quiver: "🏹", retainHand: "📌", costDownTurn: "⚡", freeNext: "⚡", drawDiscard: "🂠", giveEnergy: "⚡", burnGive: "🔥" };
 
   return { TRAP, trapAt, trigger, onMove, afterHits, lostHp, heal, onKill, startHandChoice, chooseHand, autoHand, costDown, spendFree, partyTurnEnd, applyEffect, turnEndHero, fightStart, effText, ICON };
 })();

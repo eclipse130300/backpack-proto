@@ -20,8 +20,12 @@ BP.Status = (function () {
     return out;
   }
 
+  // правки 30.11: у каждого статуса героя срок — dur: "run" (благословение, над фишкой), "fight" (на бой) или "turn" (на ход / до следующего удара).
+  //   Фишка героя (ui-game) рисует благословения строкой НАД героем, ниже — сначала статусы на бой, потом на ход (пунктирная рамка).
   function hero(state, h) {
-    const out = blessings(state, h), add = (icon, name, text, bad) => out.push({ icon, name, text, bad: !!bad });
+    const out = blessings(state, h).map((x) => Object.assign(x, { dur: "run" }));
+    const TURN = /^(Выведен$|Чародейство|Приказ|Крит готов|Завеса|Прицел)/;
+    const add = (icon, name, text, bad) => out.push({ icon, name, text, bad: !!bad, dur: TURN.test(name) ? "turn" : "fight" });
     if (h.out) add("⛓", "Выведен", "Выведен из игры на этот ход: не берёт карт и не ходит.", true);
     if (h.disableNext) add("⛓", "Выведен в след. ход", "В следующий ход герой не берёт карт и не ходит.", true);
     (h.debuffs || []).forEach((d) => {
@@ -30,7 +34,8 @@ BP.Status = (function () {
       const left = Math.max(1, d.turns - (state.phase === "enemies" ? 1 : 0)); // хода героя, включая текущий
       add(D.icon, `${D.name}${d.amount ? " " + d.amount : ""}`, `${D.text(d)} Осталось ходов: ${left}.${d.from ? ` Наложил: ${d.from}.` : ""}`, true);
     });
-    if (h.dmgBuff) add("💪", `Сила ${h.dmgBuff > 0 ? "+" : ""}${h.dmgBuff}`, `Каждая карта героя наносит на ${Math.abs(h.dmgBuff)} урона ${h.dmgBuff > 0 ? "больше" : "меньше"}.${h.strTurn ? ` Из них ${h.strTurn} — только на этот ход.` : ""}`, h.dmgBuff < 0);
+    if (h.dmgBuff && h.strTurn && h.strTurn === h.dmgBuff) { add("💪", `Сила +${h.dmgBuff}`, `Каждая карта героя наносит на ${h.dmgBuff} урона больше — только в этот ход.`); out[out.length - 1].dur = "turn"; }
+    else if (h.dmgBuff) add("💪", `Сила ${h.dmgBuff > 0 ? "+" : ""}${h.dmgBuff}`, `Каждая карта героя наносит на ${Math.abs(h.dmgBuff)} урона ${h.dmgBuff > 0 ? "больше" : "меньше"}.${h.strTurn ? ` Из них ${h.strTurn} — только на этот ход.` : ""}`, h.dmgBuff < 0);
     if (h.blockBuff) add("🛡️", `Стойкость +${h.blockBuff}`, `Каждая карта защиты героя даёт на ${h.blockBuff} блока больше.${h.toughTurn ? ` Из них ${h.toughTurn} — только на этот ход.` : ""}`);
     if (h.miss) add("🌫", `Завеса${h.miss > 1 ? " " + h.miss : ""}`, `Следующ${h.miss > 1 ? "ие " + h.miss + " удара" : "ий удар"} врага по герою промахнётся.`);
     if (h.arcane) add("✨", `Чародейство +${h.arcane}`, `Следующая атака героя в этот ход бьёт на ${h.arcane} сильнее. Сгорает в конце хода.`);
@@ -66,9 +71,10 @@ BP.Status = (function () {
   }
 
   // Значки статусов. who: "hero" | "enemy", id — uid врага или id героя (для подсказки)
-  function chips(list, who, id) {
+  // only — показать только статусы с этими сроками (индексы для подсказки остаются по полному списку)
+  function chips(list, who, id, only) {
     const esc = BP.UIGame.esc;
-    return list.map((x, i) => `<span class="st-chip ${x.bad ? "bad" : ""} ${x.bless ? "bless" : ""}" data-tip="status" data-who="${who}" data-sid="${esc(id)}" data-idx="${i}">${x.icon}${shortName(x) ? `<b>${esc(shortName(x))}</b>` : ""}</span>`).join("");
+    return list.map((x, i) => (only && !only.includes(x.dur || "fight") ? "" : `<span class="st-chip ${x.bad ? "bad" : ""} ${x.bless ? "bless" : ""} ${x.dur === "turn" ? "turn" : ""}" data-tip="status" data-who="${who}" data-sid="${esc(id)}" data-idx="${i}">${x.icon}${shortName(x) ? `<b>${esc(shortName(x))}</b>` : ""}</span>`)).join("");
   }
   // На значке — число статуса (Сила +2 → «+2»), без числа — ничего (только иконка)
   function shortName(x) { const m = x.name.match(/[+−-]?\d+%?(\/\d+)?/); return m ? m[0] : ""; }

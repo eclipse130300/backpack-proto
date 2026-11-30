@@ -8,7 +8,7 @@
 // =====================================================================
 window.GAME_CONFIG = {
   // Версия конфига. Если поменялась, старые «Настройки» хоста из браузера не применяются (иначе в них нет новых полей).
-  version: 26,   // wide-range, правки 29.11 (2): благословение мага, мердж в массовку +1⚡, лучник по закрытым, третья награда — числовое усиление
+  version: 27,   // wide-range, правки 30.11: благословения над героем, ведро новых карт (до 2 копий), ×2 второй карты, Предвидение, Статусные билды (Кости)
 
   // ---------- Базовые правила боя ----------
   rules: {
@@ -47,6 +47,15 @@ window.GAME_CONFIG = {
 
   // ---------- Переключатели тестов ----------
   tests: {
+    // правки 30.11, тест: «Статусные билды». Включено — по ходу забега героям предлагают карту, которая делает их атаки
+    //   «статусными» (сейчас только Кости: урон копится на враге, на пороге враг лопается и бьёт соседей — js/wide3.js).
+    //   После боя номер offerAfter[0] одному случайному герою, после offerAfter[1] — другому и т. д. вместо обычной новой карты
+    //   предлагается выбрать одну из двух карт (cards): «Костяная рука» (1⚡, Экзост: все атаки в руке — костяные до конца боя)
+    //   или «Костяной обет» (Power, 3⚡ — весь ход героя, всегда в первой руке: все атаки героя в бою костяные).
+    //   Взявшему такую карту герою в наградах начинает выпадать улучшение «Костяная» (upgrades.bone): атака навсегда — костяная.
+    //   Выключено — таких карт и улучшений нет.
+    statusBuilds: { enabled: true, offerAfter: [2, 3], cards: ["n_bonehand", "n_bonevow"] },
+
     // Цели врагов: "A" — коридоры: враг бьёт героя своего коридора (по 2 колонки на героя, подсвечены цветом),
     //              "B" — любой враг может выбрать любого героя (случайно).
     //              "C" — фокус (правки 26.11): как "A", но каждый ход у врагов есть «жертва» — один герой, по которому
@@ -231,7 +240,12 @@ window.GAME_CONFIG = {
     atk_heal3:     { side: "both", cond: { kind: "attack" },  do: { healPlus: 3 },          text: "Атака → лечение +3 (в пределах Крови)" },
     bone_kill:     { side: "both",                            do: { boneKill: 1 },          text: "→ Убил — ещё +1 Кость" },
     block3_both:   { side: "both",                            do: { block: 3 },             text: "→ +3 брони" },
-    other_draw1:   { side: "both", cond: { otherClass: true }, do: { draw: 1 },             text: "Карта другого класса → возьми ещё 1" }
+    other_draw1:   { side: "both", cond: { otherClass: true }, do: { draw: 1 },             text: "Карта другого класса → возьми ещё 1" },
+    // правки 30.11: «×2 второй карты» — работает в обе стороны: удваивается урон (броня) той карты, с которой смерджили эту.
+    //   Плашка у принимаемой карты — ×2 то, что принесла отдаваемая; у отдаваемой — ×2 своё число принимаемой.
+    //   В массовку и мультиудар принимаемая не удваивается (у них свои капы). Только общий пул наград
+    dbl_dmg:       { side: "both",                            do: { dbl: "dmg" },           text: "→ Урон второй карты ×2", pool: true, w: [1, 1, 2, 2] },
+    dbl_block:     { side: "both",                            do: { dbl: "block" },         text: "→ Броня второй карты ×2", pool: true, w: [1, 1, 2, 2] }
   },
 
   // ---------- Карты ----------
@@ -273,7 +287,7 @@ window.GAME_CONFIG = {
     w_defend:   { name: "Защита",           cost: 1, icon: "shield", target: "self", rarity: "common", effects: [{ type: "block", amount: 5 }] },
     w_ram:      { name: "Таран",            cost: 2, icon: "bash",   target: "enemy", attack: "melee", rarity: "common", build: ["def", "str"], mfx: ["atk_dmg2"], effects: [{ type: "damage", amount: 8 }, { type: "push", dir: 1, far: true }] },
     w_cleave:   { name: "Рассечь",          cost: 1, icon: "slash",  target: "enemy", attack: "melee", rarity: "common", mfx: ["draw1"], effects: [{ type: "damage", amount: 7 }] },
-    w_swordshield: { name: "Щит и меч",     cost: 1, icon: "bash",   target: "enemy", attack: "melee", rarity: "common", build: ["def"], mfx: ["cost1_block3"], effects: [{ type: "damage", amount: 5 }, { type: "blockSelf", amount: 5 }] },
+    w_swordshield: { name: "Щит и меч",     cost: 1, icon: "bash",   target: "enemy", attack: "melee", rarity: "common", build: ["def"], mfx: ["cost1_block3"], effects: [{ type: "damage", amount: 5 }, { type: "blockSelf", amount: 3 }] }, // правки 30.11: броня 5 → 3 (было сильнее Защиты за ту же цену)
     // правки 29.11: Сила на ход — дешёвая и сильная (как в StS: 0⚡, +2), у карт за 0 эффект мерджа — Удержание
     w_warcry:   { name: "Боевой клич",      cost: 0, icon: "taunt",  target: "none", ex: true, rarity: "common", build: ["str", "ber"], mfx: ["retain_both"], effects: [{ type: "str", amount: 2, dur: "turn", party: true }] },
     w_wall:     { name: "Стена щитов",      cost: 2, icon: "shield", target: "self", rarity: "common", build: ["def"], mfx: ["def_block3"], effects: [{ type: "block", amount: 14 }] },
@@ -340,6 +354,8 @@ window.GAME_CONFIG = {
     m_arc:      { name: "Огненное кольцо",    cost: 2, icon: "fire",    target: "cell", attack: "aoe", area: "shape", fixedShape: "tri", isNew: true, added: "27.11", rarity: "common", build: ["aoe"], mfx: ["aoe_tax"], effects: [{ type: "damage", amount: 5 }] },
     m_focus:    { name: "Сосредоточение",     cost: 0, icon: "purify",  target: "none", rarity: "common", mfx: ["retain_both"], effects: [{ type: "draw", amount: 2 }] }, // 29.11: добор дешевле — 1⚡ → 0⚡
     m_spark:    { name: "Разряд",             cost: 1, icon: "bolt",    target: "enemy", attack: "ranged", chain: 1, rarity: "common", mfx: ["draw1"], effects: [{ type: "damage", amount: 7 }] }, // 27.11: 5 → 7; 29.11: прыжки по всем соседям по 50%
+    // правки 30.11: «Предвидение» — скилл на любого героя: его следующая атака критует. Мерджится куда угодно (статус получает тот, кто сыграет)
+    m_foresee:  { name: "Предвидение",        cost: 1, icon: "aim",     target: "hero", ex: true, rarity: "uncommon", isNew: true, added: "30.11", effects: [{ type: "critReady" }] },
     m_barrier:  { name: "Барьер",             cost: 1, icon: "barrier", target: "hero", rarity: "uncommon", noMerge: true, effects: [{ type: "barrier", amount: 1 }] }, // 29.11 (2): на союзника — не мерджится
     m_ward:     { name: "Чародейский щит",    cost: 1, icon: "barrier", target: "self", rarity: "common", mfx: ["draw1"], effects: [{ type: "block", amount: 6 }] },
     m_wedge:    { name: "Огненный клин",      cost: 2, icon: "flames",  target: "cell", attack: "aoe", area: "shape", fixedShape: "deep3", rarity: "common", build: ["aoe"], mfx: ["aoe_tax"], effects: [{ type: "damage", amount: 6 }] },
@@ -367,6 +383,9 @@ window.GAME_CONFIG = {
     n_offer:    { name: "Подношение",         cost: 1, icon: "unity",   target: "ally", rarity: "common", build: ["sac"], mfx: ["other_draw1"], effects: [{ type: "burnGive", amount: 2 }] },
     // ===== Мусорные карты от врагов (правки 26.11): замешиваются в колоду героя, в награды не попадают =====
     // unplayable — сыграть нельзя | ethereal — если осталась в руке в конце хода, исчезает до конца боя
+    // правки 30.11 (тест «Статусные билды», tests.statusBuilds): предлагаются отдельно, в обычный пул наград не входят
+    n_bonehand: { name: "Костяная рука",      cost: 1, icon: "purify",  target: "none", ex: true, rarity: "uncommon", build: ["bone"], isNew: true, added: "30.11", effects: [{ type: "boneHand" }] },
+    n_bonevow:  { name: "Костяной обет",      cost: 3, icon: "purify",  target: "none", power: true, innate: true, rarity: "rare", build: ["bone"], isNew: true, added: "30.11", effects: [{ type: "necro" }] },
     junk_daze:  { name: "Оглушение",          cost: 0, icon: "stun",    target: "none", unplayable: true, ethereal: true, noMerge: true, junk: true, rarity: "common", effects: [] },
     // правки 29.11: на бой (было на ход); смерджили с картой за 2+ → +2 на бой
     n_rally:    { name: "Общий порыв",        cost: 1, icon: "taunt",   target: "none", rarity: "common", build: ["str"], mfx: ["cost2_buff1"], effects: [{ type: "str", amount: 1, dur: "fight", party: true }, { type: "tough", amount: 1, dur: "fight", party: true }] }
@@ -378,7 +397,7 @@ window.GAME_CONFIG = {
   weapons: {
     sword: { name: "Меч",   kind: "weapon", icon: "w_sword", critEvery: 4, cards: { w_strike: 1, w_defend: 1, w_ram: 1, w_cleave: 1, w_swordshield: 1, w_warcry: 1, w_wall: 1, w_guard: 1, w_bash: 1, w_unbreak: 1, w_spikes: 1, w_stance: 1, w_temper: 1, w_comrades: 1, w_heavy: 1, w_feed: 1, w_dash: 1, w_flurry: 1, w_second: 1, w_anger: 1 } },
     bow:   { name: "Лук",   kind: "weapon", icon: "w_bow",   critEvery: 3, cards: { a_shot: 1, a_defend: 1, a_heavy: 1, a_retreat: 1, a_cloak: 1, a_bounce: 1, a_aimed: 1, a_quick: 1, a_rico: 1, a_double: 1, a_hone: 1, a_cold: 1, a_pass: 1, a_barbed: 1, a_heart: 1, a_lob: 1, a_over: 1, a_rain: 1, a_smoke: 1, a_quiver: 1, a_string: 1, a_volley: 1, a_snare: 1, a_wire: 1, a_smoketrap: 1, a_detonate: 1 } },
-    staff: { name: "Посох", kind: "weapon", icon: "w_staff", critEvery: 4, cards: { m_bolt: 1, m_frost: 1, m_arc: 1, m_focus: 1, m_spark: 1, m_barrier: 1, m_wedge: 1, m_blast: 1, m_elements: 1, m_power: 1, m_meteor: 1, m_bloodbolt: 1, m_needles: 1, m_bonespear: 1, m_bonehail: 1, m_necro: 1 } }
+    staff: { name: "Посох", kind: "weapon", icon: "w_staff", critEvery: 4, cards: { m_bolt: 1, m_foresee: 1, m_frost: 1, m_arc: 1, m_focus: 1, m_spark: 1, m_barrier: 1, m_wedge: 1, m_blast: 1, m_elements: 1, m_power: 1, m_meteor: 1, m_bloodbolt: 1, m_needles: 1, m_bonespear: 1, m_bonehail: 1, m_necro: 1 } }
   },
 
   // ---------- Герои ----------
@@ -514,6 +533,10 @@ window.GAME_CONFIG = {
     // После элиты и в сокровище — одно среднее + одно редкое.
     // правки 25.11: у каждого героя три варианта — новая карта / ups улучшений (по умолчанию 1: карты или героя) / пропустить.
     //   Элита — улучшение редкое. Экран наград: строка с названием и коротким описанием, «Развернуть» — карта целиком.
+    // правки 30.11: «копии карты из колоды» (dupe) больше нет — новая карта всегда из пула; уже имеющаяся карта может выпасть снова,
+    //   но не больше maxCopies в колоде, и только по «ведру» cardBag: на fresh новых карт — owned из уже имеющихся (не чаще)
+    maxCopies: 2,
+    cardBag: { fresh: 4, owned: 1 },
     rewards: {
       fight:    { card: [55, 35, 10], dupe: 0.25, uncommonChance: 0.15, ups: 1 },
       elite:    { card: [20, 50, 30], dupe: 0.2, ups: 1 },
@@ -567,7 +590,9 @@ window.GAME_CONFIG = {
       cleanse:     { tier: "rare",     on: "card",  icon: "✚", name: "Очищение",      text: "сыграл — с героя снимаются все дебаффы" },
       drawfree:    { tier: "rare",     on: "card",  icon: "🎴", name: "Ловкость рук",  text: "пришла добором посреди хода — стоит 0⚡" },
       // wide-range (24.11): эффект мерджа на карту — из пула этой карты (её mfx) и общего пула (mergeFx.*.pool)
-      mfx:         { tier: "common",   on: "card",  icon: "🟩", name: "Эффект мерджа", text: "эффект мерджа" }
+      mfx:         { tier: "common",   on: "card",  icon: "🟩", name: "Эффект мерджа", text: "эффект мерджа" },
+      // правки 30.11 (тест «Статусные билды»): только герою, взявшему карту статусного билда; атака навсегда наносит костяной урон
+      bone:        { tier: "common",   tiers: ["uncommon"], on: "card", icon: "🦴", name: "Костяная", text: "урон атаки — костяной", w: 3, needBuild: "bone" }
     },
 
     // ---------- Карта похода (генерируется каждый забег) ----------

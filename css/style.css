@@ -679,3 +679,15 @@ button.evo-btn { background: #6a3aa8; border-color: #b77cff; color: #fff; }
 .bc-type.t-attack { color: #ff9a7a; } .bc-type.t-defense { color: #8fc8ff; } .bc-type.t-skill { color: #c9b6ff; }
 /* благословения (перманентные бонусы героя) на фишке героя */
 .st-chip.bless { border-color: #d9b44a; background: rgba(217, 180, 74, .18); }
+
+/* ---------- правки 30.11: экран наград — новое зелёным; благословения над героем, статусы на бой / на ход ---------- */
+.rpick .bigcard .dmg-up { color: #6fe08a; }
+.bigcard .bc-mfx.new { color: #6fe08a; }
+.bigcard .bc-mfx.new::before { content: "＋ "; }
+.heroes { margin-top: 30px; }
+.hero.token { flex-wrap: wrap; }
+.hero.token .bless-row { position: absolute; left: 6px; right: 6px; top: -24px; display: flex; flex-wrap: wrap; gap: 2px; pointer-events: none; }
+.hero.token .hst-row { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 0; }
+.hero.token .hst-row .sep { width: 1px; height: 14px; background: #ffffff40; margin: 0 4px; }
+.st-chip.turn { border-style: dashed; background: #ffffff0a; }
+@media (max-height: 860px) { .heroes { margin-top: 26px; } }

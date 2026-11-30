@@ -104,7 +104,12 @@ BP.Wide = (function () {
     const fire = (fx, side, owner) => {
       dst.fired.push({ side, text: fx.text, id: fx.id });
       const mod = {}, now = {};
-      Object.keys(fx.do || {}).forEach((k) => { if (k === "flat" || k === "aoeTax") return; if (CARD_MODS.includes(k)) mod[k] = fx.do[k]; else now[k] = fx.do[k]; });
+      Object.keys(fx.do || {}).forEach((k) => {
+        if (k === "flat" || k === "aoeTax") return;
+        // правки 30.11: «×2 второй карты» — плашка удваивает урон/броню ДРУГОЙ карты пары (в обе стороны):
+        //   плашка у принимающей (in) — удваивается то, что принесла отдаваемая; у отдаваемой (out) — своё число принимающей
+        if (k === "dbl") { mod[side === "in" ? "dblGiven" : "dblHost"] = fx.do.dbl; return; }
+        if (CARD_MODS.includes(k)) mod[k] = fx.do[k]; else now[k] = fx.do[k]; });
       if (Object.keys(mod).length) dst.wMods.push(mod);
       if (Object.keys(now).length) {
         const to = now.critMove ? holder && holder.id : owner && owner.id; // бонус герою — владельцу карты с плашкой
@@ -139,13 +144,17 @@ BP.Wide = (function () {
       else mods[k] = m[k];
     }));
     // массовка / мультиудар: мердж прибавляет ровно flat урона за донора (плашка самой карты, fixed)
+    // правки 30.11: «×2 второй карты» на своё число принимающей (не массовка и не мультиудар — там капы)
+    const hd0 = dmgOf(dst), bl0 = dst.effects.find(isBlk);
+    if (mods.dblHost === "dmg" && hd0 && dst.attack !== "aoe" && (hd0.hits || 1) === 1) hd0.amount *= 2;
+    if (mods.dblHost === "block" && bl0) bl0.amount *= 2;
     const hostFx = ((dst.mfx || []).find((f) => f.do && f.do.flat) || { do: {} }).do, hostFlat = hostFx.flat !== undefined ? Math.max(hostFx.flat, dst.capUp || 0) : undefined, hostFlatTotal = !!hostFx.total;
     donors.forEach((d) => {
       const db = d.wBase || d, dd = (db.effects || []).find((e) => e.type === "damage");
       let hd = dmgOf(dst);
       if (dd) {
         // 27.11: множители не передаются — мультиудар донора отдаёт урон одного удара (Двойной выстрел 3×2 → +3)
-        const add = dd.amount + (d.giftDmg || 0);
+        const add = (dd.amount + (d.giftDmg || 0)) * (mods.dblGiven === "dmg" ? 2 : 1); // 30.11: ×2 отданной карты
         // flat у хозяина: «total» — на все удары вместе (2 удара и +2 → по +1 на удар), иначе на каждый удар
         const ft = hostFlatTotal && (hd && hd.hits > 1) ? Math.max(1, Math.round(hostFlat / hd.hits)) : hostFlat;
         if (hd && hostFlat !== undefined && dst.avgMerge) hd.amount = Math.max(hd.amount, Math.ceil((hd.amount + add) / 2)); // 29.11: среднее
@@ -160,6 +169,7 @@ BP.Wide = (function () {
       (db.effects || []).forEach((e) => {
         if (e.type === "damage" || POSITIONAL.includes(e.type)) return;
         const ee = clone(e);
+        if (mods.dblGiven === "block" && isBlk(e) && ee.amount !== undefined) ee.amount *= 2; // 30.11: броня отданной ×2
         if (e.type === "block") ee.type = dst.target === "hero" || dst.target === "ally" || dst.target === "self" ? "block" : "blockSelf";
         const same = dst.effects.find((x) => x.type === ee.type && x.dur === ee.dur && !!x.party === !!ee.party && x.amount !== undefined);
         if (same && ee.amount !== undefined) same.amount += ee.amount; else if (!same || ee.amount !== undefined) dst.effects.push(ee);
@@ -262,7 +272,7 @@ BP.Wide = (function () {
       case "block": case "blockSelf": return card._bf ? "" : null; // броня уже дана до удара (blockFirst)
       case "str": who.forEach((h) => addStr(h, ef.amount, ef.dur)); return `${ef.party ? "всем" : to.name} +${ef.amount} Силы ${ef.dur === "fight" ? "на бой" : "на ход"}`;
       case "tough": who.forEach((h) => addTough(h, ef.amount, ef.dur)); return `${ef.party ? "всем" : to.name} +${ef.amount} Стойкости ${ef.dur === "fight" ? "на бой" : "на ход"}`;
-      case "critReady": hero.critReady = true; return `${hero.name}: следующий удар — крит`;
+      case "critReady": to.critReady = true; return `${to.name}: следующий удар — крит`; // 30.11: на цель-героя (Предвидение)
       case "mark": if (primary && primary.alive) { primary.mark = true; return `${primary.name}: Метка (следующий удар +50%)`; } return "";
       case "missEnemy": if (primary && primary.alive) { primary.missAll = true; return `${primary.name} промахивается всеми ударами в этот ход`; } return "";
       case "barrier": to.barrier = (to.barrier || 0) + ef.amount; return `${to.name}: Барьер ${to.barrier}`;

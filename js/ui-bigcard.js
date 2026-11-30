@@ -28,21 +28,24 @@ BP.BigCard = (function () {
   }
 
   // Описание: «Наносит 9 урона. Прыгает на соседа: 7 урона.» — своё белым, полученное зелёным
-  function desc(state, hero, card, act) {
+  function desc(state, hero, card, act, newUp) {
     if (card.junk) return "Мусор от врага. Сыграть нельзя.";
     const base = [], gain = [], dn = BP.CardFx.damageNow(state, hero, card);
     if (dn) base.push(`Наносит <span class="${dn.v + dn.pure > dn.base ? "dmg-up" : dn.v < dn.base ? "dmg-down" : ""}">${dn.v + dn.pure}</span> урона${dn.hits > 1 ? ` ${dn.hits} раза` : ""}${dn.pure ? ` (из них ${dn.pure} — чистый 💜)` : ""}`); // 29.11 (2): готовое число
     const sum = (types) => (card.effects || []).filter((e) => types.includes(e.type)).reduce((a, e) => a + e.amount, 0);
     const toHero = card.target === "hero" || card.target === "ally";
     const b1 = sum(toHero ? ["block"] : ["block", "blockSelf", "blockHero"]), b2 = toHero ? sum(["blockSelf", "blockHero"]) : 0;
-    if (b1) base.push(`Даёт ${toHero ? "цели " : ""}${b1} брони`);
+    // правки 30.11: усиленная броня подсвечивается так же, как урон (новое число, без отдельной строки «+3 брони»)
+    const cd = state && state.config.cards[card.id], b0 = cd ? (cd.effects || []).filter((e) => (toHero ? ["block"] : ["block", "blockSelf", "blockHero"]).includes(e.type)).reduce((a, e) => a + e.amount, 0) : b1;
+    if (b1) base.push(`Даёт ${toHero ? "цели " : ""}<span class="${b1 > b0 ? "dmg-up" : ""}">${b1}</span> брони`);
     if (b2) base.push(`Себе ${b2} брони`);
-    act.forEach((x) => { if (x.say) (x.gain === "base" ? base : gain).push(esc(x.say)); });
+    // правки 30.11: на экране наград зелёным — только то, что добавит эта награда (newUp), прошлые улучшения — белым
+    act.forEach((x) => { if (x.say) (x.gain === "base" || (newUp && (x.gain !== "up" || (x.upId ? x.upId !== newUp : !["retain", "innate", "extra", "ignorecover", "bone"].includes(newUp)))) ? base : gain).push(esc(x.say)); });
     const j = (a) => a.join(". ") + (a.length ? "." : "");
     return `${j(base)}${gain.length ? ` <span class="bc-gain">${j(gain)}</span>` : ""}`;
   }
 
-  // Полная крупная карта. opts.highlight — html плашки «что добавится» (награда «Улучшение карты»)
+  // Полная крупная карта. opts.highlight — html плашки «что добавится» (не используется с 30.11), opts.newFx — id нового эффекта мерджа (зелёным)
   function html(state, hero, card, opts) {
     opts = opts || {};
     const kind = card.power ? "power" : BP.Wide && BP.Wide.on(state) ? BP.Wide.kindOf(card) : BP.Cards.kind(card);
@@ -50,12 +53,12 @@ BP.BigCard = (function () {
     const kc = BP.Icons.KIND_COLOR[BP.Cards.kind(card)] || "#888";
     const act = BP.CardFx.active(state, hero, card), pot = BP.CardFx.potential(state, card);
     const type = `${ty ? ty.name : KIND[kind] || "Карта"}${card.attack && ATTACK_SHORT[card.attack] ? " · " + ATTACK_SHORT[card.attack] : ""}`;
-    const merge = pot.length ? `<div class="bc-merge"><div class="bc-sec">Мердж</div>${pot.map((x) => `<div class="bc-mfx">${BP.CardFx.sword(x.fxSay)}</div>`).join("")}</div>` : "";
+    const merge = pot.length ? `<div class="bc-merge"><div class="bc-sec">Мердж</div>${pot.map((x) => `<div class="bc-mfx${opts.newFx && x.id === opts.newFx ? " new" : ""}">${BP.CardFx.sword(x.fxSay)}</div>`).join("")}</div>` : "";
     return `<div class="bigcard k-${esc(kind)}" style="--kc:${kc}">
       <div class="bc-head"><span class="bc-cost">${card.cost}⚡</span><span class="bc-name">${esc(card.name)}</span></div>
       <div class="bc-type ${ty ? "t-" + ty.id : ""}">${esc(type)}</div>
       <div class="bc-art">${BP.Icons.svg(card.icon || "bash")}</div>
-      <div class="bc-text">${desc(state, hero, card, act)}</div>
+      <div class="bc-text">${desc(state, hero, card, act, opts.newUp)}</div>
       ${opts.highlight || ""}
       ${merge}
     </div>`;

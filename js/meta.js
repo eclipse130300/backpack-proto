@@ -101,6 +101,7 @@ BP.Meta = (function () {
     if (u.multimerge) card.multiMerge = true;       //   «Безлимитный мердж»
     if (u.cleanse) card.upCleanse = true;
     if (u.drawfree) card.drawFree = true;
+    if (u.bone) card.bone = true; // правки 30.11: «Костяная»
     if (u.mfx && u.mfx.length && BP.Wide) BP.Wide.addFx(state, card, u.mfx); // wide-range: эффекты мерджа из наград
     card.ups = clone(u);
     card.upgraded = Object.keys(u).length > 0;
@@ -176,6 +177,7 @@ BP.Meta = (function () {
       case "cleanse": return !u.cleanse && !hasDmg(c) && !c.power && !c.unplayable;
       case "drawfree": return !u.drawfree && c.cost > 0 && !c.innate;
       case "mfx": return !!BP.Wide && BP.Wide.rewardFx(state, c).length > 0;
+      case "bone": return !u.bone && !c.bone && hasDmg(c) && !c.power;
     }
     return false;
   }
@@ -223,29 +225,33 @@ BP.Meta = (function () {
     return "common";
   }
 
+  // правки 30.11: новая карта — всегда из пула героя (отдельной «копии со всеми улучшениями» больше нет).
+  //   Карта, которая уже есть в колоде, может выпасть ещё раз, но не больше meta.maxCopies (2) штук в колоде.
+  //   Новая или уже имеющаяся — решает «ведро» meta.cardBag { fresh: 4, owned: 1 }: на 4 новые карты одна может быть
+  //   из тех, что уже есть (если такая подходит), и не чаще. Редкость и подкрутки (защита, карты с мерджем) — как раньше.
   function cardOffer(state, hid, kind) {
     const m = M(state), rw = m.rewards[kind] || m.rewards.fight, deck = state.run.decks[hid];
-    const early = state.run.fights < (m.dupeFrom || 1); // награды за первые 3 боя — без дублей
-    const nob = new Set(m.noReward || []), dupes = deck.filter((sp) => !nob.has(sp.id)); // 29.11 (2): копии только небазовых карт
-    if (dupes.length && !early && Math.random() < (rw.dupe || 0)) {
-      const sp = rand(dupes);
-      return { type: "dupe", spec: sp.uid, rarity: "common" };
-    }
-    const all = pool(state, hid);
+    const early = state.run.fights < (m.dupeFrom || 1); // в первых боях — без повторов
+    const have = {}; deck.forEach((sp) => (have[sp.id] = (have[sp.id] || 0) + 1));
+    const maxC = m.maxCopies || 2, cb = m.cardBag || { fresh: 4, owned: 1 };
+    const all0 = pool(state, hid).filter((c) => (have[c] || 0) < maxC);
+    const fresh = all0.filter((c) => !have[c]), owned = early ? [] : all0.filter((c) => have[c]);
+    let want = owned.length && fresh.length ? bag(state, "cardslot:" + hid, [{ id: "fresh", w: cb.fresh }, { id: "owned", w: cb.owned }]) : owned.length ? "owned" : "fresh";
+    const all = want === "owned" ? owned : fresh.length ? fresh : all0;
+    if (!all.length) return null;
     let tier = rollTier(rw.card || [70, 25, 5]), list = [];
     for (let i = TIERS.indexOf(tier); i >= 0 && !list.length; i--) list = all.filter((c) => rarityOf(state, c) === TIERS[i]);
     if (list.length < 2) list = list.concat(all.filter((c) => rarityOf(state, c) === "uncommon")); // бедный пул (маг) — не крутить одну карту
     if (!list.length) list = all;
-    // правки 26.11: хорошая защита в наградах — если в колоде меньше 2 небазовых карт с бронёй, часто предлагаем защиту
+    // правки 26.11: хорошая защита в наградах — если в колоде нет небазовых карт с бронёй, иногда предлагаем защиту
     const cards = state.config.cards, no = new Set(m.noReward || []);
     const isDef = (id) => (cards[id].effects || []).some((e) => /^block/.test(e.type) || e.type === "barrier");
     const defs = deck.filter((sp) => !no.has(sp.id) && cards[sp.id] && isDef(sp.id)).length;
-    // 27.11: защиты и так много — подкидываем реже (было: меньше 2 — в половине случаев)
     if (defs < 1 && Math.random() < 0.3) { const d = list.filter(isDef); if (d.length) list = d; else { const d2 = all.filter((c) => isDef(c) && rarityOf(state, c) !== "rare"); if (d2.length) list = d2; } }
     // в первых боях — чаще карты с эффектами мерджа (мердж нужен с начала забега)
     else if (state.run.fights < 4 && Math.random() < 0.6) { const mf = list.filter((id) => (cards[id].mfx || []).length); if (mf.length) list = mf; }
     const cid = rand(list);
-    return { type: "card", card: cid, rarity: rarityOf(state, cid) };
+    return { type: "card", card: cid, rarity: rarityOf(state, cid), owned: !!have[cid] };
   }
 
   // Улучшение заданной редкости для героя hid. used — уже предложенные id (без повторов в одной награде)
@@ -258,6 +264,7 @@ BP.Meta = (function () {
       if ((u.tier !== tier && !(u.tiers || []).includes(tier)) || used.has(id)) return false; // 28.11: tiers — улучшение в нескольких редкостях
       if (id === "startblock" && !((state.config.tests || {}).startBlock || {}).enabled) return false; // правки 25.11: без стартовой брони — бесполезно
       if (u.on === "hero" && (heroUsed || Math.random() < 0.5)) return false;
+      if (u.needBuild && !(((state.run.sb || {})[hid] === u.needBuild) && sbOn(state))) return false; // 30.11: только взявшему статусный билд
       if (u.treasureOnly) return kind === "treasure" && !state.run.relics[id];
       if (u.eliteOnly) return (kind === "elite" || kind === "treasure") && !state.run.relics[id];
       return true;
@@ -284,14 +291,29 @@ BP.Meta = (function () {
     return tier === "common" ? null : upOffer(state, hid, TIERS[TIERS.indexOf(tier) - 1], used, kind);
   }
 
+  // ---------- Статусные билды (правки 30.11, tests.statusBuilds) ----------
+  const sbOn = (state) => !!((state.config.tests || {}).statusBuilds || {}).enabled;
+  // Кому после этого боя предложить карты статусного билда: один случайный герой, которому ещё не предлагали
+  function sbHero(state) {
+    const t = state.config.tests.statusBuilds, i = (t.offerAfter || []).indexOf(state.run.fights);
+    if (!sbOn(state) || i < 0) return null;
+    const got = state.run.sbOffered || (state.run.sbOffered = {}), left = state.heroes.filter((h) => h.alive !== false && !got[h.id]);
+    if (!left.length) return null;
+    const h = rand(left); got[h.id] = true;
+    return h.id;
+  }
+
   // Награда для всех героев. kind: fight | elite | treasure
   function makeReward(state, kind) {
     refreshView(state);
     const m = M(state), rw = m.rewards[kind] || m.rewards.fight, offers = {};
     // «На всю пати» — только в сокровище и только одному случайному герою
     const relicHero = kind === "treasure" || kind === "elite" ? rand(state.heroes).id : null;
+    const sbH = sbHero(state), sbCards = (((state.config.tests || {}).statusBuilds || {}).cards || []).filter((c) => state.config.cards[c]);
     state.heroes.forEach((h) => {
-      const used = new Set(), list = [cardOffer(state, h.id, kind)];
+      const used = new Set(), co = cardOffer(state, h.id, kind);
+      // 30.11: статусный билд — вместо обычной новой карты две карты билда на выбор
+      const list = h.id === sbH ? sbCards.map((c) => ({ type: "card", card: c, rarity: rarityOf(state, c), sb: "bone" })) : co ? [co] : [];
       // правки 25.11: три варианта — новая карта / ОДНО улучшение (карты или героя) / пропустить (rw.ups — сколько улучшений)
       let tiers = (kind === "fight" ? ["common", "common"].map((t) => (Math.random() < (rw.uncommonChance || 0) ? "uncommon" : t)) : ["rare", "uncommon"]).slice(0, rw.ups || 1);
       if (h.id !== relicHero) used.add("partymerge");
@@ -337,7 +359,11 @@ BP.Meta = (function () {
   // Выдать выбранное
   function grant(state, hero, o) {
     const deck = state.run.decks[hero.id];
-    if (o.type === "card") { deck.push(newSpec(state, hero.id, o.card)); return `новая карта «${state.config.cards[o.card].name}»`; }
+    if (o.type === "card") {
+      deck.push(newSpec(state, hero.id, o.card));
+      if (o.sb) (state.run.sb || (state.run.sb = {}))[hero.id] = o.sb; // 30.11: герой взял статусный билд — открываются его улучшения
+      return `новая карта «${state.config.cards[o.card].name}»`;
+    }
     if (o.type === "dupe") { const sp = specOf(state, hero.id, o.spec); if (!sp) return ""; const cp = clone(sp); cp.uid = "d" + state.seq++; deck.push(cp); return `копия «${state.config.cards[sp.id].name}»`; }
     const u = M(state).upgrades[o.up];
     if (u.on === "hero") {
