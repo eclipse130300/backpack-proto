@@ -392,7 +392,9 @@ BP.Wide = (function () {
     (card.mfxPool || []).forEach((id) => { if (lib[id] && !have.has(id) && !lib[id].fixed) out.push({ id, w: 3 }); });
     Object.entries(lib).forEach(([id, fx]) => {
       if (!fx.pool || have.has(id) || out.some((o) => o.id === id)) return;
-      const w = (fx.w || [1, 1, 1, 1])[Math.min(3, card.cost || 0)];
+      // 02.12: вес — по БАЗОВОЙ стоимости карты из config (без «Удешевления» и прочих правок), игрок предложений не видит заранее
+      const base = (state.config.cards[card.id] || card).cost || 0;
+      const w = (fx.w || [1, 1, 1, 1])[Math.min(3, base)];
       if (w > 0) out.push({ id, w });
     });
     return mergeable(card) ? out : [];
