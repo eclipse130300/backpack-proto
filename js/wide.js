@@ -389,7 +389,7 @@ BP.Wide = (function () {
   // Эффекты мерджа, которые можно предложить карте наградой: её пул + общий пул (с весами по стоимости)
   function rewardFx(state, card) {
     const lib = state.config.mergeFx || {}, have = new Set((card.mfx || []).map((f) => f.id)), out = [];
-    (card.mfxPool || []).forEach((id) => { if (lib[id] && !have.has(id) && !lib[id].fixed) out.push({ id, w: 3 }); });
+    (card.mfxPool || []).forEach((id) => { if (lib[id] && !have.has(id) && !lib[id].fixed) out.push({ id, w: 3, own: true }); });
     Object.entries(lib).forEach(([id, fx]) => {
       if (!fx.pool || have.has(id) || out.some((o) => o.id === id)) return;
       // 02.12: вес — по БАЗОВОЙ стоимости карты из config (без «Удешевления» и прочих правок), игрок предложений не видит заранее

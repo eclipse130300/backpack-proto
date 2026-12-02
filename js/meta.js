@@ -284,7 +284,13 @@ BP.Meta = (function () {
       if (id === "gift") o.gift = rand(giftOptions(state, cand));
       if (id === "awaken") o.evo = rand(evolutions(state, cand));
       if (id === "capup") o.cap = capValue(state, kind);
-      if (id === "mfx") o.mfx = bag(state, "mfx:" + cand.id, BP.Wide.rewardFx(state, cand));
+      if (id === "mfx") {
+        // 02.12: свой пул карты приоритетнее общего — с шансом meta.ownPoolChance тянем из своего, иначе из общего
+        //   (если одного из пулов нет — из того, что есть). У каждого пула своё ведро
+        const all = BP.Wide.rewardFx(state, cand), own = all.filter((x) => x.own), gen = all.filter((x) => !x.own);
+        const useOwn = own.length && (!gen.length || Math.random() < (M(state).ownPoolChance ?? 0.7));
+        o.mfx = bag(state, "mfx:" + cand.id + (useOwn ? ":own" : ":gen"), useOwn ? own : gen);
+      }
       used.add(id);
       return o;
     }
