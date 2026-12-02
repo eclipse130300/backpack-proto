@@ -255,13 +255,32 @@ BP.Meta = (function () {
   }
 
   // Улучшение заданной редкости для героя hid. used — уже предложенные id (без повторов в одной награде)
+  // 02.12: «Эффект мерджа» больше не тянется из ведра улучшений — отдельный шанс по редкости слота (meta.mfxChance):
+  //   обычный слот 30%, средний 15%, редкий 0%. Выпал — случайная подходящая карта героя получает эффект мерджа
+  function mfxOffer(state, hid, tier, used) {
+    const m = M(state), h = state.heroes.find((x) => x.id === hid), ch = (m.mfxChance || {})[tier] || 0;
+    if (used.has("mfx") || !(Math.random() < ch) || !BP.Wide) return null;
+    const cand = shuffle(h.runCards.slice()).find((c) => fits(state, "mfx", c, specOf(state, hid, c.spec)));
+    if (!cand) return null;
+    used.add("mfx");
+    return { type: "up", up: "mfx", spec: cand.spec, rarity: tier, mfx: pickFx(state, cand) };
+  }
+  // свой пул карты приоритетнее общего — с шансом meta.ownPoolChance тянем из своего, иначе из общего (у каждого пула своё ведро)
+  function pickFx(state, cand) {
+    const all = BP.Wide.rewardFx(state, cand), own = all.filter((x) => x.own), gen = all.filter((x) => !x.own);
+    const useOwn = own.length && (!gen.length || Math.random() < (M(state).ownPoolChance ?? 0.7));
+    return bag(state, "mfx:" + cand.id + (useOwn ? ":own" : ":gen"), useOwn ? own : gen);
+  }
+
   function upOffer(state, hid, tier, used, kind) {
+    const mo = mfxOffer(state, hid, tier, used); if (mo) return mo;
     const m = M(state), h = state.heroes.find((x) => x.id === hid);
     // улучшения герою — не больше одного в награде и реже карточных (иначе вытесняют интересные улучшения карт)
     const heroUsed = [...used].some((id) => (m.upgrades[id] || {}).on === "hero");
     const ids0 = shuffle(Object.keys(m.upgrades).filter((id) => {
       const u = m.upgrades[id];
       if ((u.tier !== tier && !(u.tiers || []).includes(tier)) || used.has(id)) return false; // 28.11: tiers — улучшение в нескольких редкостях
+      if (id === "mfx" && M(state).mfxChance) return false; // 02.12: эффект мерджа — отдельным шансом (mfxOffer), не из ведра
       if (id === "startblock" && !((state.config.tests || {}).startBlock || {}).enabled) return false; // правки 25.11: без стартовой брони — бесполезно
       if (u.on === "hero" && (heroUsed || Math.random() < 0.5)) return false;
       if (u.needBuild && !(((state.run.sb || {})[hid] === u.needBuild) && sbOn(state))) return false; // 30.11: только взявшему статусный билд
@@ -284,13 +303,7 @@ BP.Meta = (function () {
       if (id === "gift") o.gift = rand(giftOptions(state, cand));
       if (id === "awaken") o.evo = rand(evolutions(state, cand));
       if (id === "capup") o.cap = capValue(state, kind);
-      if (id === "mfx") {
-        // 02.12: свой пул карты приоритетнее общего — с шансом meta.ownPoolChance тянем из своего, иначе из общего
-        //   (если одного из пулов нет — из того, что есть). У каждого пула своё ведро
-        const all = BP.Wide.rewardFx(state, cand), own = all.filter((x) => x.own), gen = all.filter((x) => !x.own);
-        const useOwn = own.length && (!gen.length || Math.random() < (M(state).ownPoolChance ?? 0.7));
-        o.mfx = bag(state, "mfx:" + cand.id + (useOwn ? ":own" : ":gen"), useOwn ? own : gen);
-      }
+      if (id === "mfx") o.mfx = pickFx(state, cand); // старый режим (без meta.mfxChance)
       used.add(id);
       return o;
     }
