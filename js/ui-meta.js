@@ -81,7 +81,7 @@ BP.UIMeta = (function () {
   const tabs = {}; // какая вкладка открыта у этого игрока: rewardId → heroId
   function heroBoost(s, h, o) {
     const u = s.config.meta.upgrades[o.up] || {};
-    const big = { maxhp: "+8 макс. ХП", startblock: "+2 стартового блока", strength: "+2 Силы навсегда", fortitude: "+2 Стойкости навсегда", partymerge: "Мердж бесплатно" }[o.up] || u.name;
+    const big = { maxhp: "+8 макс. ХП", startblock: "+8 брони в начале боя", strength: "+2 Силы навсегда", fortitude: "+2 Стойкости навсегда", partymerge: "Мердж бесплатно" }[o.up] || u.name;
     return `<div class="bigcard herocard"><div class="bc-head"><span class="bc-name">${esc(u.icon || "")} ${esc(u.name)}</span></div>
       <div class="bc-type">${u.on === "party" ? "Всей пати" : "Усиление героя · " + esc(h.name)}</div>
       <div class="hc-portrait">${portrait(s, h)}</div><div class="rhero-big">${esc(big)}</div>

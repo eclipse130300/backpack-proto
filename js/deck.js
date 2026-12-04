@@ -73,8 +73,7 @@ BP.Deck = (function () {
         hero.hand.push(hero.draw.pop());
         if (BP.Wide3) BP.Wide3.onDraw(state); // 29.11: карта сверх обычного добора (Натиск)
         if (BP.Wide2) BP.Wide2.costDown(state, hero.hand[hero.hand.length - 1]); // «Приказ полководца»
-        { const c = hero.hand[hero.hand.length - 1]; // 28.11: «Ловкость рук» — пришла добором посреди хода → 0⚡ до конца хода
-          if (c.drawFree && !state.startDraw && state.phase === "players" && c.cost > 0) { c.tmpDown = (c.tmpDown || 0) + c.cost; c.cost = 0; c.freeNow = true; } }
+        if (BP.Wide4) BP.Wide4.onDraw(state, hero, hero.hand[hero.hand.length - 1]); // 04.12: «Ловкость рук» — 0⚡, пока герой не сыграл первую карту хода
         continue;
       }
       if (!hero.draw.length && !sh.draw.length) {

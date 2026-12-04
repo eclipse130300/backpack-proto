@@ -47,6 +47,7 @@ BP.Cards = (function () {
     if (card.alt) { const v = BP.Mech.altView(card); parts.push("или на фишку героя: " + text(v).toLowerCase()); }
     if (card.ricochet && !card.pierce && !card.wr) parts.push("рикошет: сосед цели по выбранному направлению получает 100%");
     if (card.armorBreak) parts.push("по броне ×2");
+    if (card.fullMult) parts.push(`по врагу с полным ХП ×${card.fullMult}`); // 04.12: Подпитка
     if (card.alwaysCrit) parts.push(card.wr ? "эта атака критует" : "всегда крит");
     if (BP.Evolve) parts.push(...BP.Evolve.textExtra(card)); // эволюции и Рывок (js/evolve.js)
     if (BP.Gifts) parts.push(...BP.Gifts.textExtra(card)); // взрыв / цепь / повтор / пробой от даров (js/gifts.js)
@@ -237,7 +238,7 @@ BP.Cards = (function () {
         const vs = e.vuln === true ? 1 : e.vuln || 0, cond = !!(rules.collisionBonus && vs);
         const mk = e.mark && i === 0 ? rules.markBonus || 0.5 : 0;
         const mult = 1 + (weaponCrit ? (card.critMult || rules.critMultiplier) - 1 : 0) + (cond ? rules.collisionBonus * vs : 0) + mk + insp;
-        const exec = BP.Gifts ? BP.Gifts.executeMult(card, e) * BP.Gifts.bonusMult(state, card, e) : 1; // дары «Добивание», «По открытым/закрытым»
+        const exec = (BP.Gifts ? BP.Gifts.executeMult(card, e) * BP.Gifts.bonusMult(state, card, e) : 1) * (BP.Wide4 ? BP.Wide4.hitMult(card, e) : 1); // дары «Добивание», «По открытым/закрытым»
         const zone = targets[k].f !== 1; // клетка Взрыва
         let amount = areaHits[k].amount * mult * exec * (card.mult || 1); // mult — эволюции (Палач, Цепной крюк)
         if (card.finisher) amount = e.hp * 2 <= e.maxHp ? Math.max(amount, e.hp + e.block) : amount * 2; // Смертельный выстрел
@@ -301,7 +302,7 @@ BP.Cards = (function () {
     const m = state.config.tests.merge;
     if (!m.payCost) return 0;
     const ts = state.turnStats || { merges: {}, mergesTotal: 0 };
-    const tax = dst ? (dst.mfx || []).reduce((s, f) => s + ((f.do || {}).aoeTax || 0), 0) : 0;
+    const tax = (dst ? (dst.mfx || []).reduce((s, f) => s + ((f.do || {}).aoeTax || 0), 0) : 0) + (BP.Wide4 ? BP.Wide4.mergeTax(card, dst) : 0); // 04.12: «Мердж стоит на 1⚡ дороже»
     // beta-meta: «Лёгкая передача» (карта) и «На всю пати» (первый мердж хода) — бесплатно (налог массовки остаётся)
     if (card.freeMerge || (state.run && state.run.relics.partymerge && !ts.mergesTotal)) return tax;
     return card.cost + tax;

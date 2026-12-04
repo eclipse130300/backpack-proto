@@ -89,7 +89,8 @@ BP.Meta = (function () {
     if (u.killenergy) card.upKillEnergy = u.killenergy;
     if (u.echo) { card.echo = true; card.echoCost = 3; } // правки 26.11: «Кровавое эхо» — возврат стоит 3 ХП
     if (u.fury) { (card.effects || []).forEach((e) => { if (e.type === "damage") e.amount *= 2; }); card.ex = true; } // «Вспышка»: урон ×2, но Exhaust
-    if (u.guardup) card.upBlock = 3 * u.guardup; // «Щиток»
+    if (u.guardup) card.upBlock = 4 * u.guardup; // «Щиток» (04.12: +3 → +4)
+    if (u.bigguard) card.upBlock = (card.upBlock || 0) + 8 * u.bigguard; // 04.12: «Мощный щит»
     if (u.awaken && state.config.cards[u.awaken]) card.evolve = u.awaken;
     if (u.ignorecover) card.ignoreCover = true;
     if (u.generous) card.generous = true;
@@ -101,7 +102,6 @@ BP.Meta = (function () {
     if (u.multimerge) card.multiMerge = true;       //   «Безлимитный мердж»
     if (u.cleanse) card.upCleanse = true;
     if (u.drawfree) card.drawFree = true;
-    if (u.bone) card.bone = true; // правки 30.11: «Костяная»
     if (u.mfx && u.mfx.length && BP.Wide) BP.Wide.addFx(state, card, u.mfx); // wide-range: эффекты мерджа из наград
     card.ups = clone(u);
     card.upgraded = Object.keys(u).length > 0;
@@ -152,6 +152,7 @@ BP.Meta = (function () {
   // Подходит ли улучшение id готовой карте c (spec — её описание)
   function fits(state, id, c, spec) {
     const m = M(state), u = spec.ups || {};
+    if ((state.config.cards[c.id] || {}).noUps) return false; // 04.12: карта без улучшений (доска «Пулы карт»)
     if (!m.multiUpgrade && Object.keys(u).length) return false;
     switch (id) {
       case "up": return hasDB(c) || (c.effects || []).some((e) => e.type === "str" || e.type === "tough");
@@ -161,6 +162,7 @@ BP.Meta = (function () {
       case "armorbreak": return hasDmg(c) && !c.armorBreak;
       case "fury": return hasDmg(c) && !u.fury && !c.power && !c.ex; // правки 26.11
       case "guardup": return !u.guardup && !c.power;
+      case "bigguard": return !u.bigguard && !c.power;
       case "cheaper": return c.cost > 0;
       case "retain": return !c.retain;
       case "innate": { // wide-range: не больше meta.innateMax Innate-карт в колоде героя
@@ -272,6 +274,13 @@ BP.Meta = (function () {
     return bag(state, "mfx:" + cand.id + (useOwn ? ":own" : ":gen"), useOwn ? own : gen);
   }
 
+  // 04.12: upgrades.*.wc — на какие карты по БАЗОВОЙ стоимости 0 / 1 / 2 / 3+ выпадает (пусто или 0 — нет). Нет wc — на любые
+  function wcOk(state, u, c) {
+    if (!u.wc) return true;
+    const v = u.wc[Math.min(3, (state.config.cards[c.id] || c).cost || 0)];
+    return !!v;
+  }
+
   function upOffer(state, hid, tier, used, kind) {
     const mo = mfxOffer(state, hid, tier, used); if (mo) return mo;
     const m = M(state), h = state.heroes.find((x) => x.id === hid);
@@ -281,7 +290,7 @@ BP.Meta = (function () {
       const u = m.upgrades[id];
       if ((u.tier !== tier && !(u.tiers || []).includes(tier)) || used.has(id)) return false; // 28.11: tiers — улучшение в нескольких редкостях
       if (id === "mfx" && M(state).mfxChance) return false; // 02.12: эффект мерджа — отдельным шансом (mfxOffer), не из ведра
-      if (id === "startblock" && !((state.config.tests || {}).startBlock || {}).enabled) return false; // правки 25.11: без стартовой брони — бесполезно
+      if (u.gen === false) return false; // 04.12: не в общем пуле (доска «Пулы карт»)
       if (u.on === "hero" && (heroUsed || Math.random() < 0.5)) return false;
       if (u.needBuild && !(((state.run.sb || {})[hid] === u.needBuild) && sbOn(state))) return false; // 30.11: только взявшему статусный билд
       if (u.treasureOnly) return kind === "treasure" && !state.run.relics[id];
@@ -289,13 +298,13 @@ BP.Meta = (function () {
       return true;
     }));
     // wide-range: вид улучшения тянется из «ведра» (псевдорандом): редкое (w меньше) гарантированно выпадет за цикл ведра
-    const okIds = ids0.filter((id) => { const u = m.upgrades[id]; return u.on !== "card" || h.runCards.some((c) => fits(state, id, c, specOf(state, hid, c.spec))); });
+    const okIds = ids0.filter((id) => { const u = m.upgrades[id]; return u.on !== "card" || h.runCards.some((c) => fits(state, id, c, specOf(state, hid, c.spec)) && wcOk(state, u, c)); });
     const first = okIds.length ? bag(state, "up:" + hid + ":" + tier, okIds.map((id) => ({ id, w: m.upgrades[id].w || 2 }))) : null;
     const ids = first ? [first].concat(ids0.filter((id) => id !== first)) : ids0;
     for (const id of ids) {
       const u = m.upgrades[id];
       if (u.on === "hero" || u.on === "party") { used.add(id); return { type: "up", up: id, rarity: tier }; }
-      const fitting = shuffle(h.runCards.slice()).filter((c) => fits(state, id, c, specOf(state, hid, c.spec)) && (id !== "capup" || capFlat(c) < capValue(state, kind)));
+      const fitting = shuffle(h.runCards.slice()).filter((c) => fits(state, id, c, specOf(state, hid, c.spec)) && wcOk(state, u, c) && (id !== "capup" || capFlat(c) < capValue(state, kind)));
       // Innate — чаще на Power (их хочется иметь с начала боя)
       const cand = id === "innate" && Math.random() < 0.7 ? fitting.find((c) => c.power) || fitting[0] : fitting[0];
       if (!cand) continue;
@@ -314,8 +323,9 @@ BP.Meta = (function () {
   const sbOn = (state) => !!((state.config.tests || {}).statusBuilds || {}).enabled;
   // Кому после этого боя предложить карты статусного билда: один случайный герой, которому ещё не предлагали
   function sbHero(state) {
+    if (!sbOn(state)) return null; // 04.12: тест удалён вместе с Костями — tests.statusBuilds в конфиге больше нет
     const t = state.config.tests.statusBuilds, i = (t.offerAfter || []).indexOf(state.run.fights);
-    if (!sbOn(state) || i < 0) return null;
+    if (i < 0) return null;
     const got = state.run.sbOffered || (state.run.sbOffered = {}), left = state.heroes.filter((h) => h.alive !== false && !got[h.id]);
     if (!left.length) return null;
     const h = rand(left); got[h.id] = true;
@@ -388,7 +398,7 @@ BP.Meta = (function () {
     if (u.on === "hero") {
       const p = hero.perm;
       if (o.up === "maxhp") { p.maxHp += 8; hero.maxHp += 8; hero.hp += 8; }
-      if (o.up === "startblock") { p.startBlock += 2; hero.startBlockMax += 2; }
+      if (o.up === "startblock") { p.startBlock += 8; hero.startBlockMax += 8; } // 04.12: 8 брони в начале боя
       // правки 26.11 (риск / награда): +2 навсегда, но −8 макс. ХП
       if (o.up === "strength" || o.up === "fortitude") { hero.maxHp = Math.max(10, hero.maxHp - 8); p.maxHp -= 8; hero.hp = Math.min(hero.hp, hero.maxHp); }
       if (o.up === "strength") p.dmg += 2;

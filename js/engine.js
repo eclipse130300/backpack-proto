@@ -306,6 +306,7 @@ BP.Engine = (function () {
     if (err) return err === "NEED_DIR" ? "Выберите направление атаки" : err;
     if (!payCost(state, hero, card.cost)) return "Не хватает энергии";
     if (BP.Wide2) BP.Wide2.spendFree(state, hero, realCard); // «Приказ полководца» (29.11 (2)): бесплатная карта потрачена
+    if (BP.Wide4) BP.Wide4.afterPlay(state, hero, realCard); // 04.12: «Ловкость рук» — бесплатна только первой картой хода
 
     hero.hand = hero.hand.filter((c) => c.uid !== card.uid);
     state.playKills = [];
@@ -384,8 +385,8 @@ BP.Engine = (function () {
     if (card.upBlock) { const a = BO(card.upBlock); hero.block += a; notes.push(`щиток: +${a} брони`); } // правки 26.11
     // Палач (эволюция): убил цель — карта возвращается в руку; Эхо — раз за бой; иначе в сброс (квестовая — пропадает)
     if (card.returnOnKill && primary && !primary.alive) { hero.hand.push(realCard); notes.push(`«${card.name}» вернулась в руку`); }
-    else if (realCard.echo && !realCard.echoUsed) { // правки 26.11: «Кровавое эхо» — возврат стоит 3 ХП
-      realCard.echoUsed = true; hero.hand.push(realCard); notes.push(`эхо: «${card.name}» вернулась в руку`);
+    else if (realCard.echo) { // правки 26.11: «Кровавое эхо» — возврат стоит 3 ХП; 04.12: возвращается каждый раз (без лимита за бой)
+      hero.hand.push(realCard); notes.push(`эхо: «${card.name}» вернулась в руку`);
       if (realCard.echoCost) { hero.hp = Math.max(1, hero.hp - realCard.echoCost); notes.push(`${hero.name} −${realCard.echoCost} ХП`); }
     }
     else if (BP.Wide && BP.Wide.on(state)) { delete realCard._bf; const rc = BP.Wide.release(state, realCard, true); if (!BP.Wide.exhaustPlayed(state, hero, rc)) BP.Deck.discard(state, hero, rc); } // распад мерджа, Power/Exhaust

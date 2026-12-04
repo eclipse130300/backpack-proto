@@ -40,9 +40,9 @@ BP.Wide = (function () {
     if (!on(state)) return;
     card.wr = true;
     if (card.power) card.noMerge = true;
-    const pool = (card.mfx || []).slice();
+    const pool = (card.mfx || []).concat(card.fxPool || []); // 04.12: fxPool — свой пул эффектов мерджа карты (выпадают наградой), mfx — вшитые
     card.mfxPool = pool;
-    card.mfx = resolveFx(state, pool, !!state.config.tests.merge.mfxFromRewards);
+    card.mfx = resolveFx(state, card.mfx, !!state.config.tests.merge.mfxFromRewards);
     if (card.ricochet === true) card.ricochet = 1;
     card.avgMerge = !multi(state); // правки 29.11: один донор — урон массовок/мультиударов средним
   }
@@ -77,8 +77,9 @@ BP.Wide = (function () {
     return null;
   }
 
-  function condOk(fx, other, holder) {
+  function condOk(fx, other, holder, state) {
     const c = fx.cond || {}, oc = (other.wBase || other).cost;
+    if (BP.Wide4 && state && !BP.Wide4.cond(state, c, holder)) return false; // 04.12: «Героя хотят атаковать», «У героя N+ брони»
     if (c.cost !== undefined && oc !== c.cost) return false;
     if (c.costMin !== undefined && oc < c.costMin) return false;
     if (c.kind) { const k = kindOf(other); if (!(k === c.kind || (c.kind === "attack" && k === "aoe"))) return false; }
@@ -87,7 +88,7 @@ BP.Wide = (function () {
     if (c.critReady && (!holder || !holder.critReady)) return false;
     return true;
   }
-  const CARD_MODS = ["dmg", "block", "flat", "crit", "cheaper", "retain", "ricoDmg", "rico", "chainDmg", "barrier", "durFight", "blockFirst", "healPlus", "boneKill", "buffUp"];
+  const CARD_MODS = ["dmg", "block", "flat", "crit", "cheaper", "retain", "ricoDmg", "rico", "chainDmg", "barrier", "durFight", "blockFirst", "healPlus", "boneKill", "buffUp", "lowMult"];
 
   // Мердж src → dst. state.heroes нужны только для условий (ХП, «Крит готов»). Ничего, кроме dst и src, не меняет.
   // Эффекты мерджа: у плашки хозяина (in/both) — бонус герою получает хозяин, у плашки донора (out/both) — отдавший.
@@ -105,7 +106,7 @@ BP.Wide = (function () {
       dst.fired.push({ side, text: fx.text, id: fx.id });
       const mod = {}, now = {};
       Object.keys(fx.do || {}).forEach((k) => {
-        if (k === "flat" || k === "aoeTax") return;
+        if (k === "flat" || k === "aoeTax" || k === "mergeTax") return;
         // правки 30.11: «×2 второй карты» — плашка удваивает урон/броню ДРУГОЙ карты пары (в обе стороны):
         //   плашка у принимающей (in) — удваивается то, что принесла отдаваемая; у отдаваемой (out) — своё число принимающей
         if (k === "dbl") { mod[side === "in" ? "dblGiven" : "dblHost"] = fx.do.dbl; return; }
@@ -116,8 +117,8 @@ BP.Wide = (function () {
         dst.wPending.push(Object.assign({ to, from: giverId, side, text: fx.text }, now));
       }
     };
-    (dst.mfx || []).forEach((fx) => { if (fx.side !== "out" && !fx.fixed && condOk(fx, src, holder)) fire(fx, "in", holder); });
-    (src.mfx || []).forEach((fx) => { if (fx.side !== "in" && condOk(fx, dst, giver)) fire(fx, "out", giver); });
+    (dst.mfx || []).forEach((fx) => { if (fx.side !== "out" && !fx.fixed && condOk(fx, src, holder, state)) fire(fx, "in", holder); });
+    (src.mfx || []).forEach((fx) => { if (fx.side !== "in" && condOk(fx, dst, giver, state)) fire(fx, "out", giver); });
     rebuild(dst);
     dst.merged = dst.donors.length;
     dst.text = BP.Cards.text(dst);
@@ -197,13 +198,14 @@ BP.Wide = (function () {
     if (mods.blockFirst) dst.blockFirst = true;
     if (mods.healPlus) dst.healPlus = mods.healPlus;
     if (mods.boneKill) dst.boneKill = mods.boneKill;
+    if (mods.lowMult) dst.lowMult = 2; // 04.12: «У врага <50% ХП → урон ×2» (не складывается)
   }
 
   // Убрать мердж с карты (вернуть исходник)
   function release0(card) {
     if (!card.wBase) return card;
     SNAP.forEach((k) => { if (card.wBase[k] !== undefined) card[k] = clone(card.wBase[k]); else delete card[k]; });
-    ["wBase", "donor", "donors", "donorUids", "donorOwners", "donorCards", "donorUid", "donorOwner", "wMods", "wPending", "fired", "merged", "ricoBonus", "chainBonus", "blockFirst", "donorCard", "healPlus", "boneKill"].forEach((k) => delete card[k]);
+    ["wBase", "donor", "donors", "donorUids", "donorOwners", "donorCards", "donorUid", "donorOwner", "wMods", "wPending", "fired", "merged", "ricoBonus", "chainBonus", "blockFirst", "donorCard", "healPlus", "boneKill", "lowMult"].forEach((k) => delete card[k]);
     card.text = BP.Cards.text(card);
     return card;
   }
@@ -314,7 +316,7 @@ BP.Wide = (function () {
     if (BP.Wide2) BP.Wide2.fightStart(state, h);
     state.traps = []; state.costDown = 0;
     Object.assign(h, { arcane: 0, strTurn: 0, toughTurn: 0, critReady: false, barrier: 0, thorns: 0, keepBlock: false, mergeStr: 0, aoeBonus: 0, exhausted: [] });
-    if (state.config.tests.startBlock && state.config.tests.startBlock.enabled === false) { h.startBlock = 0; }
+    if (state.config.tests.startBlock && state.config.tests.startBlock.enabled === false) { h.startBlock = (h.perm && h.perm.startBlock) || 0; } // 04.12: «Закалка» даёт стартовую броню и без tests.startBlock
   }
 
   // Лимит руки пати (rules.partyHand): можно ли сейчас взять карту

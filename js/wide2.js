@@ -105,13 +105,13 @@ BP.Wide2 = (function () {
   }
   function partyTurnEnd(state) {
     state.costDown = 0; // 28.11: tmpDown ставит и «Ловкость рук» — возвращаем стоимость всегда
-    state.heroes.forEach((h) => { h.freeNext = false; [h.hand, h.draw, h.discard, h.exhausted || []].forEach((pile) => pile.forEach((c) => { if (c.tmpDown) { c.cost += c.tmpDown; delete c.tmpDown; } delete c.freeNow; delete c.orderFree; })); });
+    state.heroes.forEach((h) => { h.freeNext = false; [h.hand, h.draw, h.discard, h.exhausted || []].forEach((pile) => pile.forEach((c) => { if (c.tmpDown) { c.cost += c.tmpDown; delete c.tmpDown; } delete c.freeNow; delete c.orderFree; delete c.firstFree; })); });
   }
 
   // ---------- эффекты карт ----------
   function applyEffect(state, h, card, ef, tHero, primary, t, hits) {
     const dealt = (hits || []).reduce((s, x) => s + x.amount, 0);
-    const w3 = BP.Wide3 ? BP.Wide3.applyEffect(state, h, card, ef, primary) : null; // правки 29.11: Надрез, Некромантия
+    const w3 = BP.Wide3 ? BP.Wide3.applyEffect(state, h, card, ef, primary, tHero) : null; // правки 29.11: Надрез, Некромантия
     if (w3 !== null) return w3;
     switch (ef.type) {
       case "trap": {
@@ -152,7 +152,7 @@ BP.Wide2 = (function () {
     const n = h.hand.filter((c) => c.donor).length;
     if (n) { BP.Wide.addStr(h, n * h.quiver, "fight"); E().log(state, h.name, `Колчан: +${n * h.quiver} Силы на бой`); }
   }
-  function fightStart(state, h) { Object.assign(h, { blood: 0, pact: 0, bones: 0, necro: false, quiver: 0, retainAll: false, freeNext: false }); }
+  function fightStart(state, h) { Object.assign(h, { blood: 0, pact: 0, bones: 0, necro: false, bloodAll: false, bloodCnt: 0, quiver: 0, retainAll: false, freeNext: false }); }
 
   // Текст эффектов этапа 2
   function effText(card, e) {
