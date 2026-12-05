@@ -181,8 +181,8 @@ BP.RunMap = (function () {
     const rest = [];
     for (let i = 1; i < fc.waves; i++) rest.push(rand(wv[(fl && fl.next) || "next"]));
     return { kind: n.type, name: fc.name + (fl && fl.name ? " · " + fl.name : ""), flavor: fl ? fl.id : null, floor: n.f, enemies: place(state, first), waves: rest,
-      hpMult: (m.enemyHp || 1) * ((fl && fl.hp) || 1) * (1 + (m.hpPerFloor || 0) * Math.max(0, n.f - 1)),
-      dmgMult: (m.enemyDmg || 1) * ((fl && fl.dmg) || 1) * (1 + (m.dmgPerFloor || 0) * Math.max(0, n.f - 1)) };
+      hpMult: (m.enemyHp || 1) * (fc.hp || 1) * ((fl && fl.hp) || 1) * (1 + (m.hpPerFloor || 0) * Math.max(0, n.f - 1)),
+      dmgMult: (m.enemyDmg || 1) * (fc.dmg || 1) * ((fl && fl.dmg) || 1) * (1 + (m.dmgPerFloor || 0) * Math.max(0, n.f - 1)) };
   }
 
   // После победы: босс — конец забега, иначе награда
