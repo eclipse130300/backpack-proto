@@ -488,6 +488,7 @@ BP.Engine = (function () {
       h.out = false;
       const wr = BP.Wide && BP.Wide.on(state);
       if (wr && BP.Wide2) BP.Wide2.turnEndHero(state, h); // Колчан накопителя
+      if (wr && BP.Wide5) BP.Wide5.turnEndHero(state, h); // 05.12: Терпение
       const keep = h.hand.filter((c) => (c.retain || h.retainAll) && !c.preMerge && !c.ethereal); // 13.11: мердж «на один ход» исчезает в конце хода; Терпение
       const eth = h.hand.filter((c) => c.ethereal); // правки 26.11: мусор («Оглушение») исчезает из руки до конца боя
       if (eth.length) h.exhausted = (h.exhausted || []).concat(eth);

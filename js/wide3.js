@@ -8,20 +8,20 @@
 window.BP = window.BP || {};
 
 BP.Wide3 = (function () {
-  const every = (state) => state.config.rules.bloodEvery || 15;
+  const every = (state, h) => Math.max(5, (state.config.rules.bloodEvery || 15) - ((h && h.perm && h.perm.bloodLess) || 0)); // 05.12: «Жажда крови» −5
   const healOf = (state) => state.config.rules.bloodHeal || 4;
   const isBlood = (hero, card) => !!card.blood || (!!hero.bloodAll && !!card.attack);
 
   // Удар картой прошёл (engine.playCard, после hurtEnemy)
   function onHit(state, hero, card, e, amount) {
     if (amount <= 0 || !card || !isBlood(hero, card)) return;
-    hero.bloodCnt = (hero.bloodCnt || 0) + amount;
-    while (hero.bloodCnt >= every(state)) {
-      hero.bloodCnt -= every(state);
+    hero.bloodCnt = (hero.bloodCnt || 0) + amount * (e && e.bleed ? 2 : 1); // 05.12: Кровопускание ×2
+    while (hero.bloodCnt >= every(state, hero)) {
+      hero.bloodCnt -= every(state, hero);
       const a = Math.max(0, Math.min(healOf(state), hero.maxHp - hero.hp));
       if (hero.alive) hero.hp += a;
       BP.Engine.fxPublic(state, { k: "hero", hero: hero.id, amount: 0, blocked: 0, status: `🩸 +${a} ХП` });
-      BP.Engine.log(state, hero.name, `🩸 Кровь: ${every(state)} урона — +${a} ХП`);
+      BP.Engine.log(state, hero.name, `🩸 Кровь: ${every(state, hero)} урона — +${a} ХП`);
     }
   }
 
@@ -32,7 +32,7 @@ BP.Wide3 = (function () {
       case "bloodHand": { let n = 0; (h.hand || []).forEach((c) => { if (c !== card && (c.effects || []).some((x) => x.type === "damage") && !c.blood) { c.blood = true; if (c.wBase) c.wBase.blood = true; n++; } });
         return `${h.name}: ${n} атак${n === 1 ? "а" : ""} в руке — кровавые до конца боя`; }
     }
-    return BP.Wide4 ? BP.Wide4.applyEffect(state, h, card, ef, tHero) : null; // 04.12
+    state._primary = primary; const r4 = BP.Wide4 ? BP.Wide4.applyEffect(state, h, card, ef, tHero) : null; delete state._primary; return r4; // 04.12; 05.12 — цель для Wide5
   }
   function effText(card, e) {
     switch (e.type) {
@@ -48,11 +48,13 @@ BP.Wide3 = (function () {
   function onPlayed(state, hero, card) {
     if (!BP.Wide || !state.turnStats) return;
     if (BP.Wide.typeOf(card).id === "skill") state.turnStats.skills = (state.turnStats.skills || 0) + 1;
+    if (BP.Wide5) BP.Wide5.onPlayed(state, hero, card); // 05.12: Сноровка
   }
   // Добор посреди хода (deck.draw): карта сверх обычного добора
   function onDraw(state) {
     if (state.startDraw || state.phase !== "players" || !state.turnStats) return;
     state.turnStats.extraDraw = (state.turnStats.extraDraw || 0) + 1;
+    if (BP.Wide5) BP.Wide5.onExtraDraw(state); // 05.12: Натиск
   }
 
   // ---------- толпа ----------
@@ -69,10 +71,10 @@ BP.Wide3 = (function () {
   const roll = (ev) => (Array.isArray(ev) ? ev[0] + Math.floor(Math.random() * (ev[1] - ev[0] + 1)) : ev);
 
   // Статусы врага (Status.enemy): после 04.12 у врагов счётчиков нет
-  function statuses() {}
+  function statuses(state, e, add) { if (e.bleed) add("🩸", "Кровопускание", "Кровавый урон по этому врагу копится ×2.", true); } // 05.12
   // Статус героя (Status.hero)
   function heroStatus(state, h, add) {
-    if (h.bloodAll || h.bloodCnt) add("🩸", `Кровь ${h.bloodCnt || 0}/${every(state)}`, `Кровавый урон героя копится. Каждые ${every(state)} — +${healOf(state)} ХП.${h.bloodAll ? " Кровавый пакт: все атаки героя кровавые." : ""}`);
+    if (h.bloodAll || h.bloodCnt) add("🩸", `Кровь ${h.bloodCnt || 0}/${every(state, h)}`, `Кровавый урон героя копится. Каждые ${every(state, h)} — +${healOf(state)} ХП.${h.bloodAll ? " Кровавый пакт: все атаки героя кровавые." : ""}`);
   }
 
   // Таран (правки 29.11 (2)): враг, которого дотолкали до другого врага или до края поля, оглушён и получает ещё 50%

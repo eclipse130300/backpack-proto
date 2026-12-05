@@ -203,9 +203,10 @@ BP.Wide = (function () {
 
   // Убрать мердж с карты (вернуть исходник)
   function release0(card) {
+    if (card.holdDmg && !card.wBase) { delete card.holdDmg; card.text = BP.Cards.text(card); } // 05.12: Терпение
     if (!card.wBase) return card;
     SNAP.forEach((k) => { if (card.wBase[k] !== undefined) card[k] = clone(card.wBase[k]); else delete card[k]; });
-    ["wBase", "donor", "donors", "donorUids", "donorOwners", "donorCards", "donorUid", "donorOwner", "wMods", "wPending", "fired", "merged", "ricoBonus", "chainBonus", "blockFirst", "donorCard", "healPlus", "boneKill", "lowMult"].forEach((k) => delete card[k]);
+    ["wBase", "donor", "donors", "donorUids", "donorOwners", "donorCards", "donorUid", "donorOwner", "wMods", "wPending", "fired", "merged", "ricoBonus", "chainBonus", "blockFirst", "donorCard", "healPlus", "boneKill", "lowMult", "holdDmg"].forEach((k) => delete card[k]);
     card.text = BP.Cards.text(card);
     return card;
   }
@@ -229,7 +230,8 @@ BP.Wide = (function () {
       }
     });
     allyCard.wPending = [];
-    if (ally.mergeStr) { addStr(ally, ally.mergeStr, "fight"); notes.push(`Ярость товарищей: ${ally.name} +${ally.mergeStr} Силы`); }
+    if (ally.mergeStr) { addStr(ally, ally.mergeStr, "turn"); notes.push(`Ярость товарищей: ${ally.name} +${ally.mergeStr} Силы на ход`); } // 05.12: на ход, +2
+    if (BP.Wide5) BP.Wide5.onGive(state, hero, ally, notes); // 05.12: Наводчик
     if (state.config.tests.merge.unplayed === "lose") allyCard.donorCards = (allyCard.donorCards || []).concat({ card, owner: hero.id }); // отданные — внутри, в сброс после розыгрыша
     else BP.Deck.discard(state, hero, release0(card));
     return notes;
@@ -280,7 +282,7 @@ BP.Wide = (function () {
       case "barrier": to.barrier = (to.barrier || 0) + ef.amount; return `${to.name}: Барьер ${to.barrier}`;
       case "thorns": hero.thorns = (hero.thorns || 0) + ef.amount; return `${hero.name}: Шипы ${hero.thorns}`;
       case "keepBlock": hero.keepBlock = true; return `${hero.name}: броня больше не сгорает`;
-      case "mergeStr": hero.mergeStr = (hero.mergeStr || 0) + ef.amount; return `${hero.name}: каждый мердж в его карту +${hero.mergeStr} Силы`;
+      case "mergeStr": hero.mergeStr = (hero.mergeStr || 0) + ef.amount; return `${hero.name}: каждый мердж в его карту +${hero.mergeStr} Силы на ход`;
       case "aoeBonus": hero.aoeBonus = (hero.aoeBonus || 0) + ef.amount; return `${hero.name}: массовки +${hero.aoeBonus} урона`;
       case "critShift": Object.values(hero.crit || {}).forEach((c) => { c.every = Math.max(1, c.every - ef.amount); c.count = Math.min(c.count, c.every - 1); }); return `${hero.name}: крит на ${ef.amount} удар раньше до конца боя`;
       case "pushOut": {
@@ -338,7 +340,7 @@ BP.Wide = (function () {
       case "barrier": return `Барьер ${e.amount}: блокирует ${e.amount === 1 ? "1 удар" : e.amount + " удара"} любого врага`;
       case "thorns": return `Шипы ${e.amount}: враг, ударивший героя, получает ${e.amount} урона`;
       case "keepBlock": return "броня героя больше не сгорает в конце хода";
-      case "mergeStr": return `каждый раз, когда в карту героя вмерджили, +${e.amount} Силы на бой`;
+      case "mergeStr": return `каждый раз, когда в карту героя вмерджили, +${e.amount} Силы на ход`;
       case "aoeBonus": return `все массовки героя +${e.amount} урона`;
       case "critShift": return `счётчик крита героя −${e.amount} до конца боя`;
       case "pushOut": return "растолкать врагов вокруг клетки от неё";
@@ -403,5 +405,5 @@ BP.Wide = (function () {
   }
 
   return { SNAP, on, initCard, addFx, mergeable, mergeBlock, mergeInto, rebuild, release, release0, afterMerge, exhaustPlayed, applyEffect, blockFirst,
-    turnStart, turnEnd, fightStart, onAttack, arcaneOf, giverBonus, handRoom, effText, textExtra, tipParts, rewardFx, kindOf, typeOf, addStr, SIDE, multi, firedText, donorNames };
+    turnStart, turnEnd, fightStart, onAttack, arcaneOf, giverBonus, handRoom, effText, textExtra, tipParts, rewardFx, kindOf, typeOf, addStr, addTough, SIDE, multi, firedText, donorNames };
 })();

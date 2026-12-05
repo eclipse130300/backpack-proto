@@ -104,7 +104,8 @@ BP.Sim = (function () {
       if (!h.alive) return;
       v += (h.dmgBuff || 0) * WS.str + (h.blockBuff || 0) * WS.tough + (h.thorns || 0) * WS.thorns + (h.keepBlock ? WS.keepBlock : 0)
         + (h.barrier || 0) * WS.barrier + (h.mergeStr || 0) * WS.mergeStr + (h.aoeBonus || 0) * WS.aoeBonus + (h.critReady ? WS.critReady : 0)
-        + (h.bones || 0) * WS.bones + (h.blood || 0) * WS.blood + (h.quiver || 0) * WS.quiver;
+        + (h.bones || 0) * WS.bones + (h.blood || 0) * WS.blood + (h.quiver || 0) * WS.quiver
+        + (h.drawStr || 0) * 3 + (h.critGive ? 4 : 0) + (h.holdAll || 0) * 4 + (h.trapStr || 0) * 2 + (h.boltBonus || 0) * 3 + (h.bloodAll ? 6 : 0); // 05.12: Power «ярких билдов»
       if (h.fade && h.fade.left) v -= h.fade.per * h.fade.left * 1.5;
     });
     v += (c.traps || []).length * WS.trap;

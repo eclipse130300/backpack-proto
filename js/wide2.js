@@ -12,7 +12,9 @@ window.BP = window.BP || {};
 BP.Wide2 = (function () {
   const TRAP = { snare: { icon: "🪤", name: "Капкан", text: "враг на клетке оглушён" },
     wire: { icon: "🧨", name: "Растяжка", text: "урон по клетке и 6 соседним" },
-    smoke: { icon: "🌫", name: "Дымовая ловушка", text: "враги на клетке и 6 соседних промахиваются в этот ход" } };
+    smoke: { icon: "🌫", name: "Дымовая ловушка", text: "враги на клетке и 6 соседних промахиваются в этот ход" },
+    pit: { icon: "🕳", name: "Волчья яма", text: "урон врагу на клетке" }, // 05.12: ловушки на одну цель
+    xbow: { icon: "🏹", name: "Самострел", text: "урон врагу на клетке, срабатывает 2 раза" } };
   const ZONE = [[], [0], [1], [2], [3], [4], [5]]; // правки 26.11: клетка + все 6 соседей (до 7 клеток на поле 6×3)
   const E = () => BP.Engine;
   const hero = (state, id) => state.heroes.find((h) => h.id === id);
@@ -25,7 +27,12 @@ BP.Wide2 = (function () {
     const zone = BP.Hex.shapeCells(tr.col, tr.row, ZONE, 0, r.cols, r.rows).map((c) => BP.Cards.enemyAt(state, c.col, c.row)).filter(Boolean);
     let note = `${TRAP[tr.kind].icon} ${TRAP[tr.kind].name} сработала`;
     if (tr.kind === "snare" && e) { e.stunned = true; e.intent = { type: "stunned" }; note += `: ${e.name} оглушён`; }
-    if (tr.kind === "wire") { zone.forEach((x) => E().hurtEnemy(state, x, tr.amount || 12, by)); note += zone.length ? `: ${zone.map((x) => x.name).join(", ")} −${tr.amount || 12}` : " впустую"; }
+    const dmg = BP.Wide5 ? BP.Wide5.trapDmg(state, by, tr.amount || 12) : tr.amount || 12; // 05.12: Мастер ловушек — Сила ×3
+    if (tr.kind === "wire") { zone.forEach((x) => E().hurtEnemy(state, x, dmg, by)); note += zone.length ? `: ${zone.map((x) => x.name).join(", ")} −${dmg}` : " впустую"; }
+    if (tr.kind === "pit" || tr.kind === "xbow") {
+      if (e) { E().hurtEnemy(state, e, dmg, by); note += `: ${e.name} −${dmg}`; } else note += " впустую";
+      if (tr.kind === "xbow" && (tr.left || 2) > 1) { state.traps.push(Object.assign({}, tr, { left: (tr.left || 2) - 1 })); note += " (ещё 1 раз)"; }
+    }
     if (tr.kind === "smoke") { zone.forEach((x) => (x.missAll = true)); note += zone.length ? `: ${zone.map((x) => x.name).join(", ")} промахиваются` : " впустую"; }
     E().log(state, (hero(state, by) || {}).name || "Ловушка", note);
     return note;
@@ -152,14 +159,14 @@ BP.Wide2 = (function () {
     const n = h.hand.filter((c) => c.donor).length;
     if (n) { BP.Wide.addStr(h, n * h.quiver, "fight"); E().log(state, h.name, `Колчан: +${n * h.quiver} Силы на бой`); }
   }
-  function fightStart(state, h) { Object.assign(h, { blood: 0, pact: 0, bones: 0, necro: false, bloodAll: false, bloodCnt: 0, quiver: 0, retainAll: false, freeNext: false }); }
+  function fightStart(state, h) { if (BP.Wide5) BP.Wide5.fightStart(state, h); Object.assign(h, { blood: 0, pact: 0, bones: 0, necro: false, bloodAll: false, bloodCnt: 0, quiver: 0, retainAll: false, freeNext: false }); }
 
   // Текст эффектов этапа 2
   function effText(card, e) {
     const w3 = BP.Wide3 ? BP.Wide3.effText(card, e) : null;
     if (w3 !== null) return w3;
     switch (e.type) {
-      case "trap": return `ловушка на клетку — ${TRAP[e.trap].name}: ${e.trap === "wire" ? `${e.amount || 12} урона по клетке и 6 соседним` : TRAP[e.trap].text}`;
+      case "trap": return `ловушка на клетку — ${TRAP[e.trap].name}: ${e.trap === "wire" ? `${e.amount || 12} урона по клетке и 6 соседним` : e.trap === "pit" ? `${e.amount} урона врагу на клетке` : e.trap === "xbow" ? `${e.amount} урона врагу на клетке, 2 раза` : TRAP[e.trap].text}`;
       case "detonate": return "сработать все ловушки на поле";
       case "loseHp": return `потерять ${e.amount} ХП`;
       case "lifesteal": return "вернуть ХП = нанесённому урону (не больше Крови)";
@@ -168,7 +175,7 @@ BP.Wide2 = (function () {
       case "deathMark": return `если цель умрёт в этот ход — +${e.amount} Кости`;
       case "boneBlock": return `${e.base} брони + ${e.per} за каждую Кость`;
       case "spendBones": return "Кости тратятся";
-      case "quiver": return "в конце хода каждая несыгранная смердженная карта в руке — +1 Силы на бой";
+      case "quiver": return `в конце хода каждая несыгранная смердженная карта в руке — +${e.amount || 1} Силы на бой`;
       case "retainHand": return "карты в руке не сбрасываются в этот ход";
       case "costDownTurn": return `до конца хода все карты всей пати стоят на ${e.amount} меньше`;
       case "freeNext": return "каждый герой играет следующую карту за 0⚡";

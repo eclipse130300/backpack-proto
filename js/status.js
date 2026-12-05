@@ -46,7 +46,8 @@ BP.Status = (function () {
     if (h.keepBlock) add("🧱", "Несокрушимость", "Блок героя не сгорает в конце хода.");
     if (h.mergeStr) add("🤝", `Ярость товарищей ${h.mergeStr}`, `Каждый мердж в карту героя даёт +${h.mergeStr} Силы на бой.`);
     if (h.aoeBonus) add("🔥", `Стихии +${h.aoeBonus}`, `Все массовки героя наносят на ${h.aoeBonus} урона больше.`);
-    if (BP.Wide3) BP.Wide3.heroStatus(state, h, add); // 04.12: Кровь (тест)
+    if (BP.Wide3) BP.Wide3.heroStatus(state, h, add);
+    if (BP.Wide5) BP.Wide5.heroStatus(state, h, add); // 05.12 // 04.12: Кровь (тест)
     if (h.quiver) add("🏹", `Колчан ${h.quiver}`, "Копится картами Накопителя, его тратят «Разряд колчана» и подобные.");
     return out;
   }

@@ -47,6 +47,8 @@ BP.Cards = (function () {
     if (card.alt) { const v = BP.Mech.altView(card); parts.push("или на фишку героя: " + text(v).toLowerCase()); }
     if (card.ricochet && !card.pierce && !card.wr) parts.push("рикошет: сосед цели по выбранному направлению получает 100%");
     if (card.armorBreak) parts.push("по броне ×2");
+    if (card.skillTough) parts.push(`+${card.skillTough} Стойкости на ход за каждый скилл пати в этот ход`); // 05.12: Сноровка
+    if (card.holdDmg) parts.push(`+${card.holdDmg} урона за ожидание в руке`); // 05.12: Терпение
     if (card.fullMult) parts.push(`по врагу с полным ХП ×${card.fullMult}`); // 04.12: Подпитка
     if (card.alwaysCrit) parts.push(card.wr ? "эта атака критует" : "всегда крит");
     if (BP.Evolve) parts.push(...BP.Evolve.textExtra(card)); // эволюции и Рывок (js/evolve.js)
@@ -206,7 +208,7 @@ BP.Cards = (function () {
   // Улучшения-синергии (правки 29.11): урон атаки растёт от того, что пати сделала в этот ход
   function synergy(state, card) {
     const ts = state.turnStats || {};
-    return (card.perMerge || 0) * (ts.mergesTotal || 0) + (card.perSkill || 0) * (ts.skills || 0) + (card.perDraw || 0) * (ts.extraDraw || 0);
+    return (card.perMerge || 0) * (ts.mergesTotal || 0) + (card.perSkill || 0) * (ts.skills || 0) + (card.perDraw || 0) * (ts.extraDraw || 0) + (BP.Wide5 ? BP.Wide5.bonus(state, card) : 0); // 05.12: Терпение, Мастер стрел
   }
 
   function weakness(hero) {

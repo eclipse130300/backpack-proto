@@ -37,7 +37,9 @@ BP.Meta = (function () {
     Object.keys(hc.cards || {}).forEach((c) => set.add(c));
     ((M(state).extraPool || {})[hid] || []).forEach((c) => set.add(c));
     const no = new Set(M(state).noReward || []); // базовые карты стартовой колоды — не награда
-    return [...set].filter((c) => cfg.cards[c] && !cfg.cards[c].weak && !no.has(c));
+    const bo = state.run && state.run.bloodOwner; // 05.12: Кровь — билд одного героя
+    const isBlood = (c) => (cfg.cards[c].build || []).includes("blood");
+    return [...set].filter((c) => cfg.cards[c] && !cfg.cards[c].weak && !no.has(c) && !(isBlood(c) && bo && bo !== hid) && !(cfg.cards[c].bloodOnly && bo !== hid));
   }
 
   function rarityOf(state, cardId) {
@@ -97,8 +99,9 @@ BP.Meta = (function () {
     if (u.capup) card.capUp = u.capup; // 28.11: «Размах» — кап мерджа (число, не счётчик)
     if (u.extra) card.extraDmg = (card.extraDmg || 0) + 2 * u.extra; // 28.11 → 29.11: «Чистый урон»
     if (u.permerge) card.perMerge = 2 * u.permerge; // правки 29.11: +2 за мердж пати в этот ход
-    if (u.perskill) card.perSkill = 2 * u.perskill; //   +2 за скилл пати в этот ход
-    if (u.perdraw) card.perDraw = 3 * u.perdraw;    //   +3 за карту, взятую сверх обычного добора
+    if (u.perskill) card.skillTough = 2 * u.perskill; //   05.12: +2 Стойкости на ход за скилл пати в этот ход (js/wide5.js)
+    if (u.perdraw) card.perDraw = 3 * u.perdraw;    //   +3 за карту, взятую сверх обычного добора (05.12: не выпадает)
+    if (u.cleanmerge) { card.mfx = (card.mfx || []).filter((f) => !f.neg); card.cleanMerge = true; } // 05.12: «Чистый мердж»
     if (u.multimerge) card.multiMerge = true;       //   «Безлимитный мердж»
     if (u.cleanse) card.upCleanse = true;
     if (u.drawfree) card.drawFree = true;
@@ -173,7 +176,9 @@ BP.Meta = (function () {
       case "awaken": return !c.evolve && hasDmg(c) && evolutions(state, c).length > 0;
       case "ignorecover": return c.attack === "melee" && !c.ignoreCover && hasDmg(c);
       case "capup": return !!(state.config.tests.merge || {}).multiDonor && !u.capup && capFlat(c) !== null && capFlat(c) < 4; // есть плашка «максимум +N» меньше +4 (29.11: только при нескольких донорах)
-      case "permerge": case "perskill": case "perdraw": return !u[id] && hasDmg(c) && !c.power;
+      case "permerge": case "perdraw": return !u[id] && hasDmg(c) && !c.power;
+      case "perskill": return !u[id] && !c.power && !c.unplayable; // 05.12: Стойкость — любой карте
+      case "cleanmerge": return !u[id] && (c.mfx || []).some((f) => f.neg);
       case "multimerge": return !(state.config.tests.merge || {}).multiDonor && !u.multimerge && !!BP.Wide && BP.Wide.mergeable(c);
       case "extra": return hasDmg(c) && !c.power;
       case "cleanse": return !u.cleanse && !hasDmg(c) && !c.power && !c.unplayable;
@@ -291,6 +296,7 @@ BP.Meta = (function () {
       if ((u.tier !== tier && !(u.tiers || []).includes(tier)) || used.has(id)) return false; // 28.11: tiers — улучшение в нескольких редкостях
       if (id === "mfx" && M(state).mfxChance) return false; // 02.12: эффект мерджа — отдельным шансом (mfxOffer), не из ведра
       if (u.gen === false) return false; // 04.12: не в общем пуле (доска «Пулы карт»)
+      if (u.needBlood && state.run.bloodOwner !== hid) return false; // 05.12: только владельцу Крови
       if (u.on === "hero" && (heroUsed || Math.random() < 0.5)) return false;
       if (u.needBuild && !(((state.run.sb || {})[hid] === u.needBuild) && sbOn(state))) return false; // 30.11: только взявшему статусный билд
       if (u.treasureOnly) return kind === "treasure" && !state.run.relics[id];
@@ -390,6 +396,7 @@ BP.Meta = (function () {
     const deck = state.run.decks[hero.id];
     if (o.type === "card") {
       deck.push(newSpec(state, hero.id, o.card));
+      if ((state.config.cards[o.card].build || []).includes("blood") && !state.run.bloodOwner) state.run.bloodOwner = hero.id; // 05.12: владелец Крови
       if (o.sb) (state.run.sb || (state.run.sb = {}))[hero.id] = o.sb; // 30.11: герой взял статусный билд — открываются его улучшения
       return `новая карта «${state.config.cards[o.card].name}»`;
     }
@@ -398,6 +405,7 @@ BP.Meta = (function () {
     if (u.on === "hero") {
       const p = hero.perm;
       if (o.up === "maxhp") { p.maxHp += 8; hero.maxHp += 8; hero.hp += 8; }
+      if (o.up === "bloodlust") p.bloodLess = (p.bloodLess || 0) + 5; // 05.12: порог Крови −5
       if (o.up === "startblock") { p.startBlock += 8; hero.startBlockMax += 8; } // 04.12: 8 брони в начале боя
       // правки 26.11 (риск / награда): +2 навсегда, но −8 макс. ХП
       if (o.up === "strength" || o.up === "fortitude") { hero.maxHp = Math.max(10, hero.maxHp - 8); p.maxHp -= 8; hero.hp = Math.min(hero.hp, hero.maxHp); }

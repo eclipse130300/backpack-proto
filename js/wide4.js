@@ -48,14 +48,14 @@ BP.Wide4 = (function () {
         return `${to.name} берёт ${n} карт${n === 1 ? "у" : n > 1 && n < 5 ? "ы" : ""}`;
       }
     }
-    return null;
+    return BP.Wide5 ? BP.Wide5.applyEffect(state, h, card, ef, tHero, state._primary) : null; // 05.12
   }
   function effText(card, e) {
     switch (e.type) {
       case "strPerDraw": return `+${e.amount} Силы на бой за каждую карту, взятую пати в этот ход`;
       case "giveDraw": return `союзник берёт ${e.amount} карту за каждую карту, отданную тобой мерджем в этот ход`;
     }
-    return null;
+    return BP.Wide5 ? BP.Wide5.effText(card, e) : null; // 05.12
   }
 
   // ---------- «Ловкость рук» (04.12): стоит 0⚡, если сыграна первой картой героя в ходу ----------
