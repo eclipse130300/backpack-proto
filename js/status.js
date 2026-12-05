@@ -48,7 +48,7 @@ BP.Status = (function () {
     if (h.aoeBonus) add("🔥", `Стихии +${h.aoeBonus}`, `Все массовки героя наносят на ${h.aoeBonus} урона больше.`);
     if (BP.Wide3) BP.Wide3.heroStatus(state, h, add);
     if (BP.Wide5) BP.Wide5.heroStatus(state, h, add); // 05.12 // 04.12: Кровь (тест)
-    if (h.quiver) add("🏹", `Колчан ${h.quiver}`, "Копится картами Накопителя, его тратят «Разряд колчана» и подобные.");
+    if (h.quiver) add("🏹", `Колчан +${h.quiver}`, `В конце хода каждая удержанная карта в руке — +${h.quiver} Силы на бой.`);
     return out;
   }
 

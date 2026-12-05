@@ -8,7 +8,7 @@
 // =====================================================================
 window.GAME_CONFIG = {
   // Версия конфига. Если поменялась, старые «Настройки» хоста из браузера не применяются (иначе в них нет новых полей).
-  version: 29,   // wide-range, правки 05.12: «яркие билды» — Power Натиск/Наводчик/Терпение/Мастер ловушек/Мастер стрел, Вызов, Кровь одного героя; 04.12: правки с доски «Пулы карт» (эффекты мерджа, улучшения, Ловкач, Передача); 30.11: благословения над героем, ведро новых карт (до 2 копий), ×2 второй карты, Предвидение, Статусные билды (Кости)
+  version: 30,   // wide-range, 06.12: Колчан за удержанные карты, удалены 6 карт, общие билды одному герою; правки 05.12: «яркие билды» — Power Натиск/Наводчик/Терпение/Мастер ловушек/Мастер стрел, Вызов, Кровь одного героя; 04.12: правки с доски «Пулы карт» (эффекты мерджа, улучшения, Ловкач, Передача); 30.11: благословения над героем, ведро новых карт (до 2 копий), ×2 второй карты, Предвидение, Статусные билды (Кости)
 
   // ---------- Базовые правила боя ----------
   rules: {
@@ -279,7 +279,7 @@ window.GAME_CONFIG = {
     // 26.11: защита для наград — кооперативная броня (себе и союзнику)
     w_guard:    { name: "Строй",            cost: 1, icon: "cover",  target: "none", rarity: "common", build: ["def"], isNew: true, added: "26.11", effects: [{ type: "blockParty", amount: 4 }] }, // 29.11 (2): без цели — карты на союзника не мерджатся, а этой мерджиться можно: вся пати +4 брони
     w_bash:     { name: "Удар щитом",       cost: 1, icon: "bash",   target: "enemy", attack: "melee", dmgFromBlock: true, ignoreCover: true, rarity: "uncommon", build: ["def"], effects: [{ type: "damage", amount: 0 }] },
-    w_unbreak:  { name: "Несокрушимость",   cost: 3, icon: "barrier", target: "none", power: true, rarity: "rare", build: ["def"], effects: [{ type: "keepBlock" }] },
+    w_unbreak:  { name: "Несокрушимость",   cost: 2, icon: "barrier", target: "none", power: true, rarity: "rare", build: ["def"], effects: [{ type: "keepBlock" }] }, // 06.12: 3⚡ → 2⚡
     w_spikes:   { name: "Шипастый доспех",  cost: 1, icon: "shield", target: "none", power: true, rarity: "common", build: ["def"], effects: [{ type: "thorns", amount: 3 }] },
     w_stance:   { name: "Стойка",           cost: 1, icon: "shield", target: "self", rarity: "common", build: ["def"], fxPool: ["hit_block2"], effects: [{ type: "block", amount: 4 }, { type: "tough", amount: 1, dur: "fight" }] },
     w_temper:   { name: "Закалка",          cost: 1, icon: "unity",  target: "none", ex: true, rarity: "common", build: ["str"], effects: [{ type: "str", amount: 2, dur: "fight" }] },
@@ -291,13 +291,12 @@ window.GAME_CONFIG = {
     w_dash:     { name: "Рывок",            cost: 0, icon: "rush",   target: "enemy", attack: "melee", ex: true, rarity: "common", build: ["ber"], mfx: ["hit_dmg3"], effects: [{ type: "damage", amount: 6 }] },
     w_flurry:   { name: "Шквал ударов",     cost: 2, icon: "slash",  target: "enemy", attack: "melee", rarity: "uncommon", build: ["ber", "str"], mfx: ["flat2hit"], effects: [{ type: "damage", amount: 3, hits: 4 }] },
     w_second:   { name: "Второе дыхание",   cost: 0, icon: "unity",  target: "none", rarity: "common", build: ["ber", "str"], effects: [{ type: "str", amount: 3, dur: "turn" }] }, // 29.11: 1⚡ +4 → 0⚡ +3
-    w_anger:    { name: "Злость",           cost: 1, icon: "unity",  target: "none", ex: true, rarity: "common", build: ["str"], mfx: ["merge_tax"], effects: [{ type: "str", amount: 2, dur: "fight" }] },
 
     // ===== Лучник: Крит (этап 1) + клей. Накопитель и Ловушки — этап 2 =====
     a_shot:     { name: "Выстрел",            cost: 1, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "common", effects: [{ type: "damage", amount: 4 }] },
     // 26.11: базовая защита лучника отличается от мага — «Уворот» с Удержанием при мердже
     a_defend:   { name: "Уворот",             cost: 1, icon: "cover",  target: "self", rarity: "common", effects: [{ type: "block", amount: 4 }] }, // 27.11: лучнику меньше брони (5 → 4)
-    a_heavy:    { name: "Тяжёлая стрела",     cost: 2, icon: "arrow",  target: "enemy", attack: "ranged", coveredOnly: true, rarity: "common", isNew: true, added: "26.11", effects: [{ type: "damage", amount: 13 }] }, // 29.11 (2): только по закрытым, 11 → 13
+    a_heavy:    { name: "Тяжёлая стрела",     cost: 2, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "26.11", effects: [{ type: "damage", amount: 13 }] }, // 29.11 (2): 11 → 13; 06.12: снова по любой цели
     a_retreat:  { name: "Отходной выстрел",   cost: 1, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "common", build: ["crit"], mfx: ["def_block3"], isNew: true, added: "26.11", effects: [{ type: "damage", amount: 4 }, { type: "blockSelf", amount: 3 }] },
     a_cloak:    { name: "Плащ теней",         cost: 1, icon: "cover",  target: "self", rarity: "uncommon", mfx: ["energy1"], isNew: true, added: "26.11", effects: [{ type: "block", amount: 6 }, { type: "draw", amount: 1 }] }, // 29.11: добор дешевле — 2⚡ 8 → 1⚡ 6
     a_bounce:   { name: "Отскок",             cost: 1, icon: "knock",  target: "enemy", attack: "ranged", rarity: "common", build: ["trap"], mfx: ["draw1"], effects: [{ type: "damage", amount: 3 }, { type: "push" }] },
@@ -315,11 +314,10 @@ window.GAME_CONFIG = {
     a_pass:     { name: "Передача прицела",   cost: 1, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "uncommon", build: ["crit"], mfx: ["crit_move"], effects: [{ type: "damage", amount: 4 }] },
     // 29.11 (2): coveredOnly — бьёт только закрытых врагов (кого прикрывают спереди) или врага, который один в своей колонке
     a_lob:      { name: "Навесной выстрел",   cost: 1, icon: "arrow",  target: "enemy", attack: "ranged", coveredOnly: true, rarity: "common", build: ["crit"], mfx: ["cost1_crit"], isNew: true, added: "29.11", fxPool: ["atk_sharpen"], effects: [{ type: "damage", amount: 8 }] },
-    a_over:     { name: "Через головы",       cost: 2, icon: "arrows", target: "enemy", attack: "ranged", coveredOnly: true, rarity: "uncommon", build: ["crit"], isNew: true, added: "29.11", effects: [{ type: "damage", amount: 15 }] },
     a_heart:    { name: "Выстрел в сердце",   cost: 3, icon: "aim",    target: "enemy", attack: "ranged", coveredOnly: true, critMult: 3, rarity: "rare", build: ["crit"], mfx: ["cost1_crit"], effects: [{ type: "damage", amount: 14 }] }, // 29.11 (2): только по закрытым
     a_rain:     { name: "Град стрел",         cost: 2, icon: "rain",   target: "cell", attack: "aoe", area: "row", rarity: "uncommon", build: ["crit", "trap"], mfx: ["aoe_tax"], effects: [{ type: "damage", amount: 4 }] },
     // этап 2: Накопитель — в лучника мерджат, он копит
-    a_quiver:   { name: "Колчан накопителя",  cost: 2, icon: "arrows", target: "none", power: true, rarity: "uncommon", build: ["acc"], effects: [{ type: "quiver", amount: 2 }] }, // 05.12: +1 → +2
+    a_quiver:   { name: "Колчан накопителя",  cost: 2, icon: "arrows", target: "none", power: true, rarity: "uncommon", build: ["acc"], effects: [{ type: "quiver", amount: 2 }] }, // 06.12: в конце хода каждая удержанная карта в руке — +2 Силы на бой (было: несыгранная смердженная)
     a_patience: { name: "Терпение",           cost: 1, icon: "arrows", target: "none", power: true, rarity: "uncommon", build: ["acc"], isNew: true, added: "05.12", effects: [{ type: "holdAll", amount: 2 }] }, // 05.12: рука не сбрасывается, атаки в руке +2 за ход
     a_spotter:  { name: "Наводчик",           cost: 1, icon: "aim",    target: "none", power: true, rarity: "uncommon", build: ["crit"], isNew: true, added: "05.12", effects: [{ type: "critGive" }] }, // 05.12: Передача прицела навсегда
     a_string:   { name: "Тетива",             cost: 1, icon: "arrow",  target: "enemy", attack: "ranged", retain: true, rarity: "common", build: ["acc"], effects: [{ type: "damage", amount: 5 }] },
@@ -353,7 +351,6 @@ window.GAME_CONFIG = {
     m_foresee:  { name: "Предвидение",        cost: 1, icon: "aim",     target: "hero", ex: true, rarity: "uncommon", isNew: true, added: "30.11", effects: [{ type: "critReady" }] },
     m_barrier:  { name: "Барьер",             cost: 1, icon: "barrier", target: "hero", rarity: "uncommon", noMerge: true, effects: [{ type: "barrier", amount: 1 }] }, // 29.11 (2): на союзника — не мерджится
     m_ward:     { name: "Чародейский щит",    cost: 1, icon: "barrier", target: "self", rarity: "common", mfx: ["draw1"], effects: [{ type: "block", amount: 6 }] },
-    m_wedge:    { name: "Огненный клин",      cost: 2, icon: "flames",  target: "cell", attack: "aoe", area: "shape", fixedShape: "deep3", rarity: "common", build: ["aoe"], mfx: ["aoe_tax"], effects: [{ type: "damage", amount: 6 }] },
     m_blast:    { name: "Взрыв",              cost: 2, icon: "nova",    target: "cell", attack: "aoe", area: "adjacent", rarity: "uncommon", build: ["aoe", "trap"], mfx: ["aoe_tax"], effects: [{ type: "damage", amount: 5 }, { type: "pushOut" }] },
     m_elements: { name: "Сила стихий",        cost: 1, icon: "fire",    target: "none", power: true, rarity: "uncommon", build: ["aoe"], effects: [{ type: "aoeBonus", amount: 2 }] },
     // 05.12: билд «Чародейство» — bolt: true = Магическая стрела (Мастер стрел даёт им урон)
@@ -362,12 +359,9 @@ window.GAME_CONFIG = {
     m_triple:     { name: "Тройная стрела",   cost: 2, icon: "bolt",    target: "enemy", attack: "ranged", bolt: true, rarity: "common", build: ["arcane"], isNew: true, added: "05.12", effects: [{ type: "damage", amount: 3, hits: 3 }] },
     // правки 29.11: Фокус — 0⚡ +2 Силы на ход (Усиление → +4, как Flex в StS), эффект мерджа — Удержание (был «в массовку → +1 Силы»)
     m_power:    { name: "Фокус",              cost: 0, icon: "unity",   target: "none", rarity: "common", build: ["str"], mfx: ["retain_both"], effects: [{ type: "str", amount: 2, dur: "turn" }] },
-    m_meteor:   { name: "Метеор",             cost: 3, icon: "fire",    target: "cell", attack: "aoe", area: "shape", fixedShape: "tri", ex: true, rarity: "rare", build: ["aoe"], mfx: ["aoe_tax"], effects: [{ type: "damage", amount: 12 }] }, // 27.11: без «галочек» — 3 клетки
 
     // ===== Общие карты (этап 2): Залп и Жертва — в пуле наград всех героев (meta.extraPool) =====
-    n_order:    { name: "Приказ полководца",  cost: 2, icon: "taunt",   target: "none", ex: true, noMerge: true, rarity: "rare", build: ["volley"], effects: [{ type: "freeNext" }] }, // 29.11 (2): 3⚡ → 2⚡; каждому герою следующая сыгранная (или отданная) карта — за 0⚡
     n_prep:     { name: "Подготовка",         cost: 0, icon: "oath",    target: "none", rarity: "common", build: ["volley"], effects: [{ type: "drawDiscard", draw: 2, discard: 1 }] }, // 29.11: 1⚡ возьми 3 → 0⚡ возьми 2
-    n_regroup:  { name: "Перегруппировка",    cost: 0, icon: "oath",    target: "none", ex: true, rarity: "common", build: ["volley"], mfx: ["retain_both"], effects: [{ type: "draw", amount: 2 }] },
     n_giveall:  { name: "Отдать всё",         cost: 0, icon: "unity",   target: "ally", ex: true, noMerge: true, rarity: "uncommon", build: ["sac"], effects: [{ type: "giveEnergy" }] },
     n_offer:    { name: "Подношение",         cost: 1, icon: "unity",   target: "ally", rarity: "common", build: ["sac"], mfx: ["other_draw1"], effects: [{ type: "burnGive", amount: 2 }] },
     // ===== Мусорные карты от врагов (правки 26.11): замешиваются в колоду героя, в награды не попадают =====
@@ -387,9 +381,9 @@ window.GAME_CONFIG = {
   // critEvery — крит раз в N ударов картами этого оружия; счётчик живёт весь бой. 0 — без крита.
   // cards — все карты героя (пул наград и колода). Стартовая колода — meta.start.
   weapons: {
-    sword: { name: "Меч",   kind: "weapon", icon: "w_sword", critEvery: 4, cards: { w_strike: 1, w_defend: 1, w_ram: 1, w_cleave: 1, w_swordshield: 1, w_warcry: 1, w_wall: 1, w_guard: 1, w_bash: 1, w_unbreak: 1, w_spikes: 1, w_stance: 1, w_temper: 1, w_comrades: 1, w_heavy: 1, w_feed: 1, w_dash: 1, w_flurry: 1, w_second: 1, w_anger: 1, w_taunt: 1 } },
-    bow:   { name: "Лук",   kind: "weapon", icon: "w_bow",   critEvery: 3, cards: { a_shot: 1, a_defend: 1, a_heavy: 1, a_retreat: 1, a_cloak: 1, a_bounce: 1, a_aimed: 1, a_quick: 1, a_rico: 1, a_double: 1, a_hone: 1, a_cold: 1, a_pass: 1, a_barbed: 1, a_heart: 1, a_lob: 1, a_over: 1, a_rain: 1, a_nimble: 1, a_smoke: 1, a_quiver: 1, a_string: 1, a_volley: 1, a_snare: 1, a_wire: 1, a_pit: 1, a_xbow: 1, a_trapper: 1, a_patience: 1, a_spotter: 1, a_smoketrap: 1, a_detonate: 1 } },
-    staff: { name: "Посох", kind: "weapon", icon: "w_staff", critEvery: 4, cards: { m_bolt: 1, m_foresee: 1, m_frost: 1, m_arc: 1, m_focus: 1, m_spark: 1, m_barrier: 1, m_wedge: 1, m_blast: 1, m_elements: 1, m_power: 1, m_meteor: 1, m_relay: 1, m_boltmaster: 1, m_boltstorm: 1, m_triple: 1 } }
+    sword: { name: "Меч",   kind: "weapon", icon: "w_sword", critEvery: 4, cards: { w_strike: 1, w_defend: 1, w_ram: 1, w_cleave: 1, w_swordshield: 1, w_warcry: 1, w_wall: 1, w_guard: 1, w_bash: 1, w_unbreak: 1, w_spikes: 1, w_stance: 1, w_temper: 1, w_comrades: 1, w_heavy: 1, w_feed: 1, w_dash: 1, w_flurry: 1, w_second: 1, w_taunt: 1 } },
+    bow:   { name: "Лук",   kind: "weapon", icon: "w_bow",   critEvery: 3, cards: { a_shot: 1, a_defend: 1, a_heavy: 1, a_retreat: 1, a_cloak: 1, a_bounce: 1, a_aimed: 1, a_quick: 1, a_rico: 1, a_double: 1, a_hone: 1, a_cold: 1, a_pass: 1, a_barbed: 1, a_heart: 1, a_lob: 1, a_rain: 1, a_nimble: 1, a_smoke: 1, a_quiver: 1, a_string: 1, a_volley: 1, a_snare: 1, a_wire: 1, a_pit: 1, a_xbow: 1, a_trapper: 1, a_patience: 1, a_spotter: 1, a_smoketrap: 1, a_detonate: 1 } },
+    staff: { name: "Посох", kind: "weapon", icon: "w_staff", critEvery: 4, cards: { m_bolt: 1, m_foresee: 1, m_frost: 1, m_arc: 1, m_focus: 1, m_spark: 1, m_barrier: 1, m_blast: 1, m_elements: 1, m_power: 1, m_relay: 1, m_boltmaster: 1, m_boltstorm: 1, m_triple: 1 } }
   },
 
   // ---------- Герои ----------
@@ -496,7 +490,7 @@ window.GAME_CONFIG = {
     },
     // Пул новых карт героя = карты его оружия + его доп. карты (heroes.*.cards) + extra ниже.
     // wide-range этап 2: общие карты (Залп, Жертва) — в пуле наград каждого героя
-    extraPool: { melee: ["n_order", "n_prep", "n_regroup", "n_giveall", "n_offer", "n_bloodpact", "n_bloodhand", "n_bloodlet", "n_surge"], mage: ["n_order", "n_prep", "n_regroup", "n_giveall", "n_offer", "n_bloodpact", "n_bloodhand", "n_bloodlet", "n_surge"], ranger: ["n_order", "n_prep", "n_regroup", "n_giveall", "n_offer", "n_bloodpact", "n_bloodhand", "n_bloodlet", "n_surge"] },
+    extraPool: { melee: ["n_prep", "n_giveall", "n_offer", "n_bloodpact", "n_bloodhand", "n_bloodlet", "n_surge"], mage: ["n_prep", "n_giveall", "n_offer", "n_bloodpact", "n_bloodhand", "n_bloodlet", "n_surge"], ranger: ["n_prep", "n_giveall", "n_offer", "n_bloodpact", "n_bloodhand", "n_bloodlet", "n_surge"] },
     // 11.11: базовые карты стартовой колоды как «новая карта» не предлагаются (хлам). Копии (дубли) — можно, но см. dupeFrom.
     noReward: ["w_strike", "w_defend", "a_shot", "a_defend", "m_bolt", "m_defend"],
     dupeFrom: 4,              // дубли (копия карты из колоды) — только в наградах с 4-го боя забега (за первые 3 боя — нет)

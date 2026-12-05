@@ -38,8 +38,19 @@ BP.Meta = (function () {
     ((M(state).extraPool || {})[hid] || []).forEach((c) => set.add(c));
     const no = new Set(M(state).noReward || []); // базовые карты стартовой колоды — не награда
     const bo = state.run && state.run.bloodOwner; // 05.12: Кровь — билд одного героя
-    const isBlood = (c) => (cfg.cards[c].build || []).includes("blood");
-    return [...set].filter((c) => cfg.cards[c] && !cfg.cards[c].weak && !no.has(c) && !(isBlood(c) && bo && bo !== hid) && !(cfg.cards[c].bloodOnly && bo !== hid));
+    return [...set].filter((c) => cfg.cards[c] && !cfg.cards[c].weak && !no.has(c) && !sharedTaken(state, c, hid) && !(cfg.cards[c].bloodOnly && bo !== hid));
+  }
+
+  // 06.12: общие билды (теги build у карт из meta.extraPool — Кровь, Натиск, жертва…) — билд одного героя.
+  //   Кто первым взял общую карту, тот владелец всех её тегов (run.buildOwner[tag]); другим карты с этими тегами не предлагаются.
+  //   В одной выдаче наград тег, ещё ничей, достаётся только одному герою (state._claim), чтобы двое не взяли его разом.
+  function sharedTags(state, cardId) {
+    const ex = M(state).extraPool || {}, gen = Object.values(ex).some((l) => (l || []).includes(cardId));
+    return gen ? state.config.cards[cardId].build || [] : [];
+  }
+  function sharedTaken(state, cardId, hid) {
+    const run = state.run || {}, own = run.buildOwner || {}, cl = state._claim || {};
+    return sharedTags(state, cardId).some((t) => (own[t] && own[t] !== hid) || (!own[t] && cl[t] && cl[t] !== hid)); // карты оружия героя не режем
   }
 
   function rarityOf(state, cardId) {
@@ -345,8 +356,10 @@ BP.Meta = (function () {
     // «На всю пати» — только в сокровище и только одному случайному герою
     const relicHero = kind === "treasure" || kind === "elite" ? rand(state.heroes).id : null;
     const sbH = sbHero(state), sbCards = (((state.config.tests || {}).statusBuilds || {}).cards || []).filter((c) => state.config.cards[c]);
-    state.heroes.forEach((h) => {
-      const used = new Set(), co = cardOffer(state, h.id, kind);
+    state._claim = {}; // 06.12: ничьи общие билды в этой выдаче — одному герою
+    shuffle(state.heroes.slice()).forEach((h) => {
+      const used = new Set(), co = cardOffer(state, h.id, kind), own = state.run.buildOwner || {};
+      if (co) sharedTags(state, co.card).forEach((t) => { if (!own[t]) state._claim[t] = h.id; });
       // 30.11: статусный билд — вместо обычной новой карты две карты билда на выбор
       const list = h.id === sbH ? sbCards.map((c) => ({ type: "card", card: c, rarity: rarityOf(state, c), sb: "bone" })) : co ? [co] : [];
       // правки 25.11: три варианта — новая карта / ОДНО улучшение (карты или героя) / пропустить (rw.ups — сколько улучшений)
@@ -358,6 +371,7 @@ BP.Meta = (function () {
       list.forEach((o) => (o.preview = preview(state, h, o)));
       offers[h.id] = list;
     });
+    delete state._claim;
     state.reward = { id: state.seq++, kind, offers, picks: {} };
   }
 
@@ -396,7 +410,9 @@ BP.Meta = (function () {
     const deck = state.run.decks[hero.id];
     if (o.type === "card") {
       deck.push(newSpec(state, hero.id, o.card));
-      if ((state.config.cards[o.card].build || []).includes("blood") && !state.run.bloodOwner) state.run.bloodOwner = hero.id; // 05.12: владелец Крови
+      const own = state.run.buildOwner || (state.run.buildOwner = {}); // 06.12: владелец общего билда
+      sharedTags(state, o.card).forEach((t) => { if (!own[t]) own[t] = hero.id; });
+      if (own.blood && !state.run.bloodOwner) state.run.bloodOwner = own.blood; // 05.12: владелец Крови (bloodOnly, Жажда крови)
       if (o.sb) (state.run.sb || (state.run.sb = {}))[hero.id] = o.sb; // 30.11: герой взял статусный билд — открываются его улучшения
       return `новая карта «${state.config.cards[o.card].name}»`;
     }
@@ -493,5 +509,5 @@ BP.Meta = (function () {
     return u.text + (u.risk ? `, ${u.risk}` : ""); // 27.11: коротко — «урон карты ×2, Экзост»
   }
 
-  return { numDelta, numText, isOn, createRun, build, apply, refreshView, makeReward, pick, forge, canForgeUp, camp, offerTitle, offerText, specOf, pool, rarityOf, TIERS };
+  return { fits, numDelta, numText, isOn, createRun, build, apply, refreshView, makeReward, pick, forge, canForgeUp, camp, offerTitle, offerText, specOf, pool, rarityOf, TIERS };
 })();

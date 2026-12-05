@@ -4,7 +4,7 @@
 //    snare (Капкан) — враг на клетке оглушён | wire (Растяжка) — amount урона по клетке и 6 соседним | smoke — враги там промахиваются в этот ход.
 //  Кровь (h.blood) — ХП, потерянное в этом бою: потолок лечения. Пакт крови (h.pact): потерял ХП — +Сила на ход.
 //  Кости (h.bones): Костяное копьё, Метка смерти (e.deathMark), Некромантия (h.necro — кости и за убийства союзников).
-//  Накопитель: Колчан (h.quiver) — в конце хода каждая несыгранная смердженная карта в руке → +Сила на бой; Терпение (h.retainAll).
+//  Накопитель: Колчан (h.quiver) — в конце хода каждая удержанная карта в руке (Удержание или Терпение) → +N Силы на бой (06.12).
 //  Общие: Приказ полководца (29.11 (2): h.freeNext — каждому герою следующая карта за 0, makeFree/spendFree), Подготовка (возьми N, сбрось 1),
 //    Отдать всё (энергия союзнику), Подношение (сожги карту — союзник берёт N). Выбор карты из руки — state.choice kind discard/burn.
 window.BP = window.BP || {};
@@ -136,7 +136,7 @@ BP.Wide2 = (function () {
       case "deathMark": if (primary && primary.alive) { primary.deathMark = { by: h.id, n: ef.amount }; return `${primary.name}: Метка смерти`; } return "";
       case "boneBlock": { const a = BP.Mech.blockOf(h, ef.base + ef.per * (h.bones || 0)); h.block += a; return `${h.name} +${a} брони (Кости ${h.bones || 0})`; }
       case "spendBones": { const n = h.bones || 0; h.bones = 0; return n ? `потрачено Костей: ${n}` : ""; }
-      case "quiver": h.quiver = (h.quiver || 0) + ef.amount; return `${h.name}: несыгранные смердженные карты в конце хода дают Силу`;
+      case "quiver": h.quiver = (h.quiver || 0) + ef.amount; return `${h.name}: удержанные карты в конце хода дают Силу на бой`;
       case "retainHand": h.retainAll = true; return `${h.name}: рука не сбрасывается в этот ход`;
       case "costDownTurn": state.costDown = (state.costDown || 0) + ef.amount; state.heroes.forEach((x) => x.hand.forEach((c) => costDown(state, c))); return `до конца хода все карты пати −${ef.amount} к стоимости`;
       case "freeNext": state.heroes.filter((x) => x.alive).forEach((x) => { x.freeNext = true; x.hand.forEach(makeFree); }); return "каждому герою следующая карта — за 0⚡";
@@ -156,7 +156,7 @@ BP.Wide2 = (function () {
   // Конец хода игроков (до сброса руки): Колчан накопителя
   function turnEndHero(state, h) {
     if (!h.quiver) return;
-    const n = h.hand.filter((c) => c.donor).length;
+    const n = h.hand.filter((c) => (c.retain || h.retainAll) && !c.preMerge && !c.ethereal).length; // те же, что оставит engine.endPlayerTurn
     if (n) { BP.Wide.addStr(h, n * h.quiver, "fight"); E().log(state, h.name, `Колчан: +${n * h.quiver} Силы на бой`); }
   }
   function fightStart(state, h) { if (BP.Wide5) BP.Wide5.fightStart(state, h); Object.assign(h, { blood: 0, pact: 0, bones: 0, necro: false, bloodAll: false, bloodCnt: 0, quiver: 0, retainAll: false, freeNext: false }); }
@@ -175,7 +175,7 @@ BP.Wide2 = (function () {
       case "deathMark": return `если цель умрёт в этот ход — +${e.amount} Кости`;
       case "boneBlock": return `${e.base} брони + ${e.per} за каждую Кость`;
       case "spendBones": return "Кости тратятся";
-      case "quiver": return `в конце хода каждая несыгранная смердженная карта в руке — +${e.amount || 1} Силы на бой`;
+      case "quiver": return `в конце хода каждая удержанная карта в руке — +${e.amount || 1} Силы на бой`;
       case "retainHand": return "карты в руке не сбрасываются в этот ход";
       case "costDownTurn": return `до конца хода все карты всей пати стоят на ${e.amount} меньше`;
       case "freeNext": return "каждый герой играет следующую карту за 0⚡";
