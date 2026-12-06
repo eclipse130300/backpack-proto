@@ -697,3 +697,6 @@ button.evo-btn { background: #6a3aa8; border-color: #b77cff; color: #fff; }
 .nopt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px; border-radius: 8px; background: rgba(255,255,255,0.03); }
 .nopt.on { outline: 2px solid #d4a94f; }
 .nopt .ncard { flex-basis: 100%; }
+/* Полишинг 06.12: «Передачи» (ресурс мерджа) — синие кружки */
+.pips.gives i { border-color: #5a8fd8; background: #101a2a; }
+.pips.gives i.on { background: radial-gradient(#b8d8ff, #3a78d8); box-shadow: 0 0 6px #4a88e8; }

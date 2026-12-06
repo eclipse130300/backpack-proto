@@ -1,6 +1,8 @@
 // wide-range, этап 2 (24.11): ловушки, Кровь, Кости, Накопитель, общие карты (Залп, Жертва), выбор карты из руки.
 //  Ловушки (state.traps = [{col, row, kind, amount, by}]): ставятся на любую клетку; срабатывают, когда лучник бьёт по клетке
 //    картой с уроном (картой лука, массовкой тоже), когда врага туда толкнули или он там появился; Детонация — все сразу.
+//    Полишинг 06.12: ловушка, кинутая под врага, срабатывает в начале следующего хода игроков, если враг всё ещё на клетке
+//    (выстрел в этот же ход её не трогает); толкнул врага на ловушку — срабатывает сразу.
 //    snare (Капкан) — враг на клетке оглушён | wire (Растяжка) — amount урона по клетке и 6 соседним | smoke — враги там промахиваются в этот ход.
 //  Кровь (h.blood) — ХП, потерянное в этом бою: потолок лечения. Пакт крови (h.pact): потерял ХП — +Сила на ход.
 //  Кости (h.bones): Костяное копьё, Метка смерти (e.deathMark), Некромантия (h.necro — кости и за убийства союзников).
@@ -42,10 +44,16 @@ BP.Wide2 = (function () {
   // Лучник ударил картой с уроном: ловушки на задетых клетках срабатывают
   function afterHits(state, h, card, t, hits) {
     if (!(state.traps || []).length || card.weapon !== "bow" || !hits.length) return;
+    const fresh = (tr) => tr.turn === state.turn; // полишинг 06.12: ловушка, поставленная в этот ход, выстрелом не срабатывает
     let cells = [];
     if (card.target === "cell") cells = BP.Cards.areaCells(state, h, card, t);
     hits.forEach((x) => { const e = state.enemies.find((y) => y.uid === x.enemy); if (e) cells.push({ col: e.col, row: e.row }); });
-    cells.forEach((c) => { const tr = trapAt(state, c.col, c.row); if (tr) trigger(state, tr, h.id); });
+    cells.forEach((c) => { const tr = trapAt(state, c.col, c.row); if (tr && !fresh(tr)) trigger(state, tr, h.id); });
+  }
+  // Полишинг 06.12: начало хода игроков — ловушка под врагом (кинули на врага и он остался на клетке) срабатывает.
+  //   Толкнули врага на ловушку — срабатывает сразу (onMove)
+  function turnTraps(state) {
+    (state.traps || []).slice().forEach((tr) => { if (tr.turn < state.turn && BP.Cards.enemyAt(state, tr.col, tr.row) && (state.traps || []).includes(tr)) trigger(state, tr); });
   }
 
   // ---------- кровь ----------
@@ -124,9 +132,9 @@ BP.Wide2 = (function () {
       case "trap": {
         if (!t || !t.cell) return "";
         state.traps = (state.traps || []).filter((x) => !(x.col === t.cell.col && x.row === t.cell.row));
-        state.traps.push({ col: t.cell.col, row: t.cell.row, kind: ef.trap, amount: ef.amount, by: h.id });
+        state.traps.push({ col: t.cell.col, row: t.cell.row, kind: ef.trap, amount: ef.amount, by: h.id, turn: state.turn });
         const e = BP.Cards.enemyAt(state, t.cell.col, t.cell.row);
-        return `${TRAP[ef.trap].icon} ${TRAP[ef.trap].name} на клетке${e ? ` под ${e.name}` : ""}`;
+        return `${TRAP[ef.trap].icon} ${TRAP[ef.trap].name} на клетке${e ? ` под ${e.name} — сработает в начале следующего хода, если он не уйдёт` : ""}`;
       }
       case "detonate": { const all = (state.traps || []).slice(); return all.length ? all.map((tr) => trigger(state, tr, h.id)).join("; ") : "ловушек нет"; }
       case "loseHp": { const n = Math.min(ef.amount, h.hp - 1); h.hp -= n; lostHp(state, h, n); return `${h.name} −${n} ХП`; }
@@ -187,5 +195,5 @@ BP.Wide2 = (function () {
   }
   const ICON = { trap: "🪤", detonate: "💥", loseHp: "🩸", lifesteal: "❤", bloodPact: "🩸", boneOnKill: "🦴", deathMark: "☠", boneBlock: "🦴", spendBones: "🦴", necro: "💀", boneHand: "🦴", quiver: "🏹", retainHand: "📌", costDownTurn: "⚡", freeNext: "⚡", drawDiscard: "🂠", giveEnergy: "⚡", burnGive: "🔥" };
 
-  return { TRAP, trapAt, trigger, onMove, afterHits, lostHp, heal, onKill, startHandChoice, chooseHand, autoHand, costDown, spendFree, partyTurnEnd, applyEffect, turnEndHero, fightStart, effText, ICON };
+  return { TRAP, trapAt, trigger, turnTraps, onMove, afterHits, lostHp, heal, onKill, startHandChoice, chooseHand, autoHand, costDown, spendFree, partyTurnEnd, applyEffect, turnEndHero, fightStart, effText, ICON };
 })();

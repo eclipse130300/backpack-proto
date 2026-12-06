@@ -38,7 +38,9 @@ BP.Meta = (function () {
     ((M(state).extraPool || {})[hid] || []).forEach((c) => set.add(c));
     const no = new Set(M(state).noReward || []); // базовые карты стартовой колоды — не награда
     const bo = state.run && state.run.bloodOwner; // 05.12: Кровь — билд одного героя
-    return [...set].filter((c) => cfg.cards[c] && !cfg.cards[c].weak && !no.has(c) && !sharedTaken(state, c, hid) && !(cfg.cards[c].bloodOnly && bo !== hid));
+    // полишинг 06.12: cards.*.needs — карта нужна только при ловушках в колоде (Детонация без ловушек — бесполезная награда)
+    const deck = (state.run && state.run.decks[hid]) || [], has = (t) => deck.some((sp) => (cfg.cards[sp.id].effects || []).some((e) => e.type === t));
+    return [...set].filter((c) => cfg.cards[c] && !cfg.cards[c].weak && !no.has(c) && !sharedTaken(state, c, hid) && !(cfg.cards[c].bloodOnly && bo !== hid) && !(cfg.cards[c].needs && !has(cfg.cards[c].needs)));
   }
 
   // 06.12: общие билды (теги build у карт из meta.extraPool — Кровь, Натиск, жертва…) — билд одного героя.
@@ -190,7 +192,7 @@ BP.Meta = (function () {
       case "permerge": case "perdraw": return !u[id] && hasDmg(c) && !c.power;
       case "perskill": return !u[id] && !c.power && !c.unplayable; // 05.12: Стойкость — любой карте
       case "cleanmerge": return !u[id] && (c.mfx || []).some((f) => f.neg);
-      case "multimerge": return !(state.config.tests.merge || {}).multiDonor && !u.multimerge && !!BP.Wide && BP.Wide.mergeable(c);
+      case "multimerge": return !(state.config.tests.merge || {}).multiDonor && !(state.config.tests.merge || {}).simple && !u.multimerge && !!BP.Wide && BP.Wide.mergeable(c);
       case "extra": return hasDmg(c) && !c.power;
       case "cleanse": return !u.cleanse && !hasDmg(c) && !c.power && !c.unplayable;
       case "drawfree": return !u.drawfree && c.cost > 0 && !c.innate;

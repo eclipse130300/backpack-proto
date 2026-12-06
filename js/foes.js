@@ -41,12 +41,19 @@ BP.Foes = (function () {
     return r && r.per ? Math.max(0, state.turn + (ahead || 0) - r.from + 1) * r.per : 0;
   }
   const rampDmg = (state, d, ahead) => Math.ceil(d * (1 + ramp(state, ahead)) - 1e-9);
+  // Полишинг 06.12: потолок удара (rules.hitCap) — весь урон одного действия по одному герою (урон × удары) не больше cap,
+  //   кроме боя с боссом. 18×4 = 72 в обычном бою больше не бывает
+  function cap(state, d, hits) {
+    const c = state.config.rules.hitCap;
+    if (!c || (state.enc && state.enc.kind === "boss")) return d;
+    return Math.min(d, Math.max(1, Math.floor(c / (hits || 1))));
+  }
   function prepare(state, e, a, it) {
-    if (it.damage) it.damage = rampDmg(state, it.damage + (e.str || 0));
+    if (it.damage) it.damage = cap(state, rampDmg(state, it.damage + (e.str || 0)), it.hits);
     if (a.type === "guard") it.ally = guardTarget(state, e).uid;
     if (a.type === "charge") {
       const n = e.actions[(e.intentIdx + 1) % e.actions.length];
-      if (n && n.damage) { it.next = rampDmg(state, n.damage + (e.str || 0), 1); it.nextHits = n.hits || 1; }
+      if (n && n.damage) { it.next = cap(state, rampDmg(state, n.damage + (e.str || 0), 1), n.hits); it.nextHits = n.hits || 1; }
     }
     if (BP.Foes2) BP.Foes2.prepare(state, e, a, it);
   }

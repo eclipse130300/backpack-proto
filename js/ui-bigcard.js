@@ -31,7 +31,8 @@ BP.BigCard = (function () {
   function desc(state, hero, card, act, newUp) {
     if (card.junk) return "Мусор от врага. Сыграть нельзя.";
     const base = [], gain = [], dn = BP.CardFx.damageNow(state, hero, card);
-    if (dn) base.push(`Наносит <span class="${dn.v + dn.pure > dn.base ? "dmg-up" : dn.v < dn.base ? "dmg-down" : ""}">${dn.v + dn.pure}</span> урона${dn.hits > 1 ? ` ${dn.hits} раза` : ""}${dn.pure ? ` (из них ${dn.pure} — чистый 💜)` : ""}`); // 29.11 (2): готовое число
+    // полишинг 06.12: чистый урон отдельным слагаемым — «Наносит 3 + 💜2 урона» (а не «5 (из них 2 чистый)»)
+    if (dn) base.push(`Наносит <span class="${dn.v > dn.base ? "dmg-up" : dn.v < dn.base ? "dmg-down" : ""}">${dn.v}</span>${dn.pure ? ` + 💜${dn.pure}` : ""} урона${dn.hits > 1 ? ` ${dn.hits} раза` : ""}`); // 29.11 (2): готовое число
     const sum = (types) => (card.effects || []).filter((e) => types.includes(e.type)).reduce((a, e) => a + e.amount, 0);
     const toHero = card.target === "hero" || card.target === "ally";
     const b1 = sum(toHero ? ["block"] : ["block", "blockSelf", "blockHero"]), b2 = toHero ? sum(["blockSelf", "blockHero"]) : 0;

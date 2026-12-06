@@ -163,6 +163,7 @@ BP.Engine = (function () {
     });
     arrive(state, BP.Reinforce.onTurnStart(state, maker(state)));
     state.enemies.forEach((e) => { if (e.alive) { e.pushedThisTurn = false; e.vuln = false; e.deathMark = null; computeIntent(state, e); } });
+    if (BP.Wide2 && (state.traps || []).length) { BP.Wide2.turnTraps(state); checkFightEnd(state); } // полишинг 06.12: ловушки под врагами срабатывают в начале хода
     Object.values(state.players).forEach((p) => (p.ready = false));
   }
 
@@ -411,6 +412,7 @@ BP.Engine = (function () {
     if (!m.enabled) return "Мердж выключен";
     if (ally.id === hero.id) return "Мердж — только в карту союзника";
     if (!ally.alive) return "Союзник пал";
+    if (m.simple && (hero.gives || 0) <= 0) return "Передачи на этот ход кончились"; // полишинг 06.12: ресурс «Передачи»
     if (m.perTurn && (state.turnStats.merges[hero.id] || 0) >= m.perTurn) return `Мердж — не больше ${m.perTurn} за ход у героя`; // Wide Range 2.0
     if (m.partyPerTurn && (state.turnStats.mergesTotal || 0) >= m.partyPerTurn) return `Мердж — не больше ${m.partyPerTurn} за ход на всю пати`;
     const cost = C().mergeCost(state, hero, card, allyCard); // + налог массовки (29.11 (2))
@@ -419,6 +421,7 @@ BP.Engine = (function () {
     const why = BP.Gifts.mergeBlock(state, card, allyCard);
     if (!C().mergeInto(state, card, allyCard, hero.id)) return "Мердж нельзя: " + (why || "карты не совмещаются");
     payCost(state, hero, cost);
+    if (m.simple) hero.gives = (hero.gives || 0) - 1;
     if (BP.Wide2) BP.Wide2.spendFree(state, hero, card); // «Приказ полководца» (29.11 (2))
     const ts = state.turnStats;
     ts.merges[hero.id] = (ts.merges[hero.id] || 0) + 1; ts.mergesTotal++;

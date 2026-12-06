@@ -18,7 +18,7 @@ BP.Cards = (function () {
     (card.effects || []).forEach((e) => {
       switch (e.type) {
         case "damage": {
-          parts.push(`${e.amount} урона${e.hits > 1 ? ` ×${e.hits}` : ""}${areaLabel(card) ? " " + areaLabel(card) : ""}${card.extraDmg ? `, +${card.extraDmg} чистого` : ""}`);
+          parts.push(`${e.amount}${card.extraDmg ? ` + 💜${card.extraDmg}` : ""} урона${e.hits > 1 ? ` ×${e.hits}` : ""}${areaLabel(card) ? " " + areaLabel(card) : ""}`); // полишинг 06.12: «3 + 💜2 урона»
           break;
         }
         case "block": parts.push(`${e.amount} блока${card.target === "hero" || card.target === "ally" ? " цели" : ""}`); break;

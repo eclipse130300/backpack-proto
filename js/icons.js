@@ -93,7 +93,8 @@ BP.Icons = (function () {
     const dv = dn ? dn.v : d && d.amount, dc = dn ? (dn.v > dn.base ? " up" : dn.v < dn.base ? " down" : "") : "";
     // правки 29.11 (2): чистый урон — уже в числе (3 + 2 чистого → «5×4»), что из него чистое — значок 💜 в эффектах карты
     const pure = dn ? dn.pure : c.extraDmg || 0;
-    if (d) rows.push(`<div class="st atk${dc}${pure ? " up" : ""}" title="Урон${pure ? ` (из них чистый урон ${pure} — мимо блока и брони)` : ""}">⚔️<b>${dv + pure}${d.hits > 1 ? `<small>×${d.hits}</small>` : ""}</b></div>`);
+    // полишинг 06.12: «⚔️3 +💜2» — чистый урон отдельным слагаемым
+    if (d) rows.push(`<div class="st atk${dc}" title="Урон${pure ? ` + ${pure} чистого 💜 (мимо блока и брони)` : ""}">⚔️<b>${dv}${pure ? `<small>+💜${pure}</small>` : ""}${d.hits > 1 ? `<small>×${d.hits}</small>` : ""}</b></div>`);
     if (blk) rows.push(`<div class="st blk" title="Блок">🛡️<b>${blk}</b></div>`);
     return rows.length ? `<div class="cstats">${rows.join("")}</div>` : "";
   }

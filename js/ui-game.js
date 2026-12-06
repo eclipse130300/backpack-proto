@@ -106,6 +106,12 @@ BP.UIGame = (function () {
 
   // 13.11: полоска героя как у врагов — ХП красным, стартовый блок фиолетовым, блок синим (урон съедает справа налево:
   // блок → стартовый блок → ХП). Число — общий запас, рядом иконки стартового блока и блока.
+  // Полишинг 06.12: «Передачи» — синие кружки слева от ХП: сколько карт герой ещё может отдать в мердж в этот ход
+  function gives(state, h) {
+    if (!(state.config.tests.merge || {}).simple || !h.alive) return "";
+    const max = Math.max((state.config.tests.merge.gives ?? 1) + (h.givesBonus || 0), h.gives || 0);
+    return `<span class="pips gives" title="Передачи: сколько карт ещё можно отдать в мердж в этот ход">${Array.from({ length: max }, (_, k) => `<i class="${k < (h.gives || 0) ? "on" : ""}"></i>`).join("")}</span>`;
+  }
   function hpBar(h) {
     const sb = h.startBlock || 0, b = h.block || 0;
     const total = Math.max(1, h.maxHp + Math.max(sb, h.startBlockMax || 0) + b);
@@ -222,7 +228,7 @@ BP.UIGame = (function () {
         <div class="hsec-head">
           ${portrait(state, h, true)}
           <div class="hs-name"><b>${esc(h.name)} ${weaponsHtml(state, h)}</b><span class="muted small">${owner ? esc(owner.name) : "без игрока"}${h.away && state.players[h.away] ? ` за ${esc(state.players[h.away].name)} (нет связи)` : ""}${h.owner !== myPid ? " · смотреть" : ""}</span></div>
-          ${hpBar(h)}${en}
+          ${gives(state, h)}${hpBar(h)}${en}
           <span class="pile" title="${state.shared ? "Своя колода (оружие и щит) / свой сброс" : "Колода / сброс"}">🂠 ${h.draw.length} · ♻ ${h.discard.length}</span>
         </div>
         <div class="hand ${over < 0 && !hidden ? "overlap" : ""} ${hidden ? "hidden-hand" : ""}">${cards}</div>

@@ -73,6 +73,7 @@ BP.Wide5 = (function () {
         BP.Deck.discardAll(state, h, others.map((c) => BP.Wide.release(state, c, false)));
         for (let i = 0; i < n; i++) {
           const b = E().makeCard(state, ef.card || "m_bolt"); b.uid = "c" + state.seq++; b.owner = h.id; b.ex = true; b.exhaust = true; b.temp = true;
+          if (ef.bonus) (b.effects || []).forEach((x) => { if (x.type === "damage") x.amount += ef.bonus; }); // полишинг 06.12: стрелы сильнее
           b.text = BP.Cards.text(b); h.hand.push(b);
         }
         return `${h.name}: ${n} карт → Магические стрелы`;
@@ -89,7 +90,7 @@ BP.Wide5 = (function () {
       case "boltBonus": return `Магические стрелы героя +${e.amount} урона`;
       case "bleed": return "кровавый урон по цели копится ×2 до конца боя";
       case "tauntAll": return "все враги бьют этого героя в этот ход";
-      case "boltHand": return "сбрось остальную руку — возьми столько же Магических стрел (сгорают после розыгрыша)";
+      case "boltHand": return `сбрось остальную руку — возьми столько же Магических стрел${e.bonus ? ` +${e.bonus} урона` : ""} (сгорают после розыгрыша)`;
     }
     return null;
   }

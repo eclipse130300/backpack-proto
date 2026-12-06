@@ -45,7 +45,8 @@ BP.Wide = (function () {
     card.mfxPool = pool;
     card.mfx = resolveFx(state, card.mfx, !!state.config.tests.merge.mfxFromRewards);
     if (card.ricochet === true) card.ricochet = 1;
-    card.avgMerge = !multi(state); // правки 29.11: один донор — урон массовок/мультиударов средним
+    card.avgMerge = !multi(state) && !simple(state); // правки 29.11: один донор — урон массовок/мультиударов средним (простой мердж — нет)
+    if (simple(state)) simpleFixed(state, card);
   }
   // Wide Range 2.0 (06.12): простой мердж (tests.merge.simple) — эффекты с условиями заменяются ключевыми словами (config.mergeSimple.remap)
   const simple = (state) => !!(state && state.config.tests.merge && state.config.tests.merge.simple);
@@ -53,6 +54,16 @@ BP.Wide = (function () {
     const rm = (state.config.mergeSimple || {}).remap || {}, out = [];
     (ids || []).forEach((id) => { const x = id in rm ? rm[id] : id; if (x && !out.includes(x)) out.push(x); });
     return out;
+  }
+  // Полишинг 06.12: простой мердж — у массовок ограничений нет, у мультиударов один автоматический эффект
+  //   «мердж +1⚡, каждый удар +2/+3» (tests.merge.multiFlat по стоимости, multiTax)
+  const LIMITS = ["aoe_tax", "flat2hit", "flat4"];
+  function simpleFixed(state, card) {
+    const m = state.config.tests.merge, d = dmgOf(card), multiHit = d && (d.hits || 1) > 1 && card.attack !== "aoe";
+    card.mfx = (card.mfx || []).filter((f) => !LIMITS.includes(f.id) || (f.id === "flat4" && !multiHit && card.attack !== "aoe"));
+    if (!multiHit) return;
+    const n = (m.multiFlat || [2, 2, 3, 3])[Math.min(3, card.cost || 0)], tax = m.multiTax || 0;
+    card.mfx.unshift({ id: "multi_merge", side: "in", fixed: true, neg: true, do: { flat: n, aoeTax: tax }, text: `Мультиудар: мердж${tax ? ` +${tax}⚡` : ""}, каждый удар +${n}` });
   }
   function addFx(state, card, ids) {
     const have = new Set((card.mfx || []).map((f) => f.id));
@@ -80,7 +91,7 @@ BP.Wide = (function () {
     if (!mergeable(src)) return "эту карту нельзя отдать";
     if (src.donor) return "в эту карту уже вмерджили — отдать её нельзя";
     if (!mergeable(dst)) return "в эту карту нельзя мерджить";
-    if (dst.donor && !multi(state) && !dst.multiMerge) return "в карту уже вмерджили (один донор на карту)";
+    if (dst.donor && !multi(state) && !dst.multiMerge && !simple(state)) return "в карту уже вмерджили (один донор на карту)";
     if (src.owner && dst.owner && src.owner === dst.owner) return "только в карту союзника";
     return null;
   }
@@ -317,7 +328,8 @@ BP.Wide = (function () {
   }
 
   // Начало хода игроков (Угасание убрано 29.11 — пока пусто)
-  function turnStart(state, h) { return ""; }
+  // Полишинг 06.12: «Передачи» — сколько карт герой может отдать в мердж за ход (tests.merge.gives), сбрасываются каждый ход
+  function turnStart(state, h) { if (simple(state)) h.gives = (state.config.tests.merge.gives ?? 1) + (h.givesBonus || 0); return ""; }
   // Конец хода игроков: Сила и Стойкость «на ход» сгорают
   function turnEnd(state, h) {
     if (h.strTurn) { h.dmgBuff -= h.strTurn; h.strTurn = 0; }
