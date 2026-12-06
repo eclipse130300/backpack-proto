@@ -277,8 +277,8 @@ BP.Meta = (function () {
     const isDef = (id) => (cards[id].effects || []).some((e) => /^block/.test(e.type) || e.type === "barrier");
     const defs = deck.filter((sp) => !no.has(sp.id) && cards[sp.id] && isDef(sp.id)).length;
     if (defs < 1 && Math.random() < 0.3) { const d = list.filter(isDef); if (d.length) list = d; else { const d2 = all.filter((c) => isDef(c) && rarityOf(state, c) !== "rare"); if (d2.length) list = d2; } }
-    // в первых боях — чаще карты с эффектами мерджа (мердж нужен с начала забега)
-    else if (state.run.fights < 4 && Math.random() < 0.6) { const mf = list.filter((id) => (cards[id].mfx || []).length); if (mf.length) list = mf; }
+    // в первых боях — чаще карты с эффектами мерджа (мердж нужен с начала забега); 06.12 (вечер): числа — meta.mfxEarly
+    else if (state.run.fights < ((m.mfxEarly || {}).fights ?? 4) && Math.random() < ((m.mfxEarly || {}).chance ?? 0.6)) { const mf = list.filter((id) => (cards[id].mfx || []).length); if (mf.length) list = mf; }
     const cid = rand(list);
     return { type: "card", card: cid, rarity: rarityOf(state, cid), owned: !!have[cid] };
   }
