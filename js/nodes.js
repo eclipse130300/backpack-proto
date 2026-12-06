@@ -17,9 +17,17 @@ BP.Nodes = (function () {
   const hero = (state, hid) => state.heroes.find((h) => h.id === hid);
 
   // ---------- Случайная новая карта класса героя заданной редкости ----------
-  function rollCard(state, hid, rarity, except) {
+  // полишинг 06.12: kind — "attack" (есть урон) | "block" (броня без урона) | "any"
+  function kindOk(state, id, kind) {
+    const c = state.config.cards[id], ef = c.effects || [], dmg = ef.some((e) => e.type === "damage"), blk = ef.some((e) => /^block/.test(e.type));
+    if (!kind || kind === "any") return true;
+    if (c.power || c.unplayable) return false;
+    return kind === "attack" ? dmg : blk && !dmg;
+  }
+  function rollCard(state, hid, rarity, except, kind) {
     const have = {}; (state.run.decks[hid] || []).forEach((sp) => (have[sp.id] = (have[sp.id] || 0) + 1));
-    const all = BP.Meta.pool(state, hid).filter((c) => (have[c] || 0) < (M(state).maxCopies || 2) && !(except || []).includes(c));
+    let all = BP.Meta.pool(state, hid).filter((c) => (have[c] || 0) < (M(state).maxCopies || 2) && !(except || []).includes(c));
+    if (kind && kind !== "any") { const k = all.filter((c) => kindOk(state, c, kind)); if (k.length) all = k; }
     const T = BP.Meta.TIERS;
     for (let i = T.indexOf(rarity || "common"); i >= 0; i--) { const l = all.filter((c) => BP.Meta.rarityOf(state, c) === T[i]); if (l.length) return rand(l); }
     return all.length ? rand(all) : null;
@@ -56,8 +64,8 @@ BP.Nodes = (function () {
     }
     if (node.kind === "shop") {
       const sh = m.shop || {}, out = [], taken = [];
-      (sh.rarities || ["common", "common", "uncommon", "uncommon", "rare"]).forEach((r) => {
-        const c = rollCard(state, h.id, r, taken); if (!c) return; taken.push(c);
+      (sh.rarities || ["common", "common", "uncommon", "uncommon", "rare"]).forEach((r, i) => {
+        const c = rollCard(state, h.id, r, taken, (sh.kinds || [])[i]); if (!c) return; taken.push(c);
         out.push({ label: "Новая карта", text: cardName(state, c), card: c, rarity: BP.Meta.rarityOf(state, c), eff: { cardId: c } });
       });
       // 06.12: услуга «Сжечь карту» (как удаление карты у торговца в StS) — не входит в лимит picks

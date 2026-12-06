@@ -317,6 +317,11 @@ window.GAME_CONFIG = {
 
     // ===== Воин: Защитник / Сила / Берсерк =====
     w_strike:   { name: "Удар",             cost: 1, icon: "slash",  target: "enemy", attack: "melee", rarity: "common", effects: [{ type: "damage", amount: 5 }] },
+    // полишинг 06.12: «хлеб с маслом» — простые карты урона и брони (Дмитрий: после удаления стартовых нечем бить и защищаться)
+    w_chop:     { name: "Рубящий удар",     cost: 1, icon: "slash",  target: "enemy", attack: "melee", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 9 }] },
+    w_cleaver:  { name: "Удар секирой",     cost: 2, icon: "crush",  target: "enemy", attack: "melee", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 17 }] },
+    w_bulwark:  { name: "Крепкий щит",      cost: 1, icon: "shield", target: "self", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "block", amount: 9 }] },
+    w_parry:    { name: "Парирование",      cost: 1, icon: "shield", target: "enemy", attack: "melee", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 6 }, { type: "blockSelf", amount: 6 }] },
     w_defend:   { name: "Защита",           cost: 1, icon: "shield", target: "self", rarity: "common", effects: [{ type: "block", amount: 5 }] },
     w_ram:      { name: "Таран",            cost: 2, icon: "bash",   target: "enemy", attack: "melee", rarity: "common", build: ["def", "str"], mfx: ["atk_dmg2"], effects: [{ type: "damage", amount: 8 }, { type: "push", dir: 1, far: true }] },
     w_cleave:   { name: "Рассечь",          cost: 1, icon: "slash",  target: "enemy", attack: "melee", rarity: "common", mfx: ["draw1"], effects: [{ type: "damage", amount: 7 }] },
@@ -343,6 +348,9 @@ window.GAME_CONFIG = {
     w_trance:   { name: "Боевой транс",     cost: 1, icon: "unity",  target: "none", rarity: "common", build: ["str"], isNew: true, added: "06.12", effects: [{ type: "str", amount: 2, dur: "fight" }, { type: "blockSelf", amount: 4 }] },
 
     // ===== Лучник: Крит (этап 1) + клей. Накопитель и Ловушки — этап 2 =====
+    a_power:    { name: "Мощный выстрел",     cost: 1, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 8 }] }, // полишинг 06.12: простые карты
+    a_cover:    { name: "Укрытие",            cost: 1, icon: "cover",  target: "self", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "block", amount: 8 }] },
+    a_longshot: { name: "Дальний выстрел",    cost: 2, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 12 }, { type: "blockSelf", amount: 5 }] },
     a_shot:     { name: "Выстрел",            cost: 1, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "common", effects: [{ type: "damage", amount: 4 }] },
     // 26.11: базовая защита лучника отличается от мага — «Уворот» с Удержанием при мердже
     a_defend:   { name: "Уворот",             cost: 1, icon: "cover",  target: "self", rarity: "common", effects: [{ type: "block", amount: 4 }] }, // 27.11: лучнику меньше брони (5 → 4)
@@ -388,6 +396,10 @@ window.GAME_CONFIG = {
     // ===== Маг: Массовки (этап 1) + клей. Кровь и Кости — этап 2 =====
     // 26.11: базовые карты мага — поддержка: стрела вешает Метку, защита — на любого героя
     // 27.11: Магическая стрела — каждая следующая за ход бьёт на +1 (статус мага «Чародейство», сгорает в конце хода)
+    m_firebolt: { name: "Огненный снаряд",    cost: 1, icon: "fire",    target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 9 }] }, // полишинг 06.12: простые карты мага
+    m_lance:    { name: "Ледяное копьё",      cost: 2, icon: "bolt",    target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 18 }] },
+    m_ward:     { name: "Магический щит",     cost: 1, icon: "barrier", target: "self", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "block", amount: 8 }] },
+    m_siphon:   { name: "Вытягивание",        cost: 1, icon: "bolt",    target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 6 }, { type: "blockSelf", amount: 5 }] },
     m_bolt:     { name: "Магическая стрела",  cost: 1, icon: "bolt",    target: "enemy", attack: "ranged", bolt: true, rarity: "common", isNew: true, added: "27.11", effects: [{ type: "damage", amount: 3 }] }, // 29.11 (2): свой эффект убран — разгон даёт стартовое благословение мага (heroes.mage.arcane)
     // 27.11: Оберег, Эгида, Чародейский щит и Костяной щит убраны из колод и наград (магу без брони) — описания оставлены
     m_defend:   { name: "Оберег",             cost: 1, icon: "barrier", target: "self", rarity: "common", effects: [{ type: "block", amount: 5 }] },
@@ -434,9 +446,9 @@ window.GAME_CONFIG = {
   // critEvery — крит раз в N ударов картами этого оружия; счётчик живёт весь бой. 0 — без крита.
   // cards — все карты героя (пул наград и колода). Стартовая колода — meta.start.
   weapons: {
-    sword: { name: "Меч",   kind: "weapon", icon: "w_sword", critEvery: 4, cards: { w_strike: 1, w_defend: 1, w_ram: 1, w_cleave: 1, w_swordshield: 1, w_warcry: 1, w_wall: 1, w_guard: 1, w_bash: 1, w_unbreak: 1, w_spikes: 1, w_stance: 1, w_temper: 1, w_comrades: 1, w_heavy: 1, w_feed: 1, w_dash: 1, w_flurry: 1, w_second: 1, w_taunt: 1, w_trance: 1 } },
-    bow:   { name: "Лук",   kind: "weapon", icon: "w_bow",   critEvery: 3, cards: { a_shot: 1, a_defend: 1, a_heavy: 1, a_retreat: 1, a_cloak: 1, a_bounce: 1, a_aimed: 1, a_steady: 1, a_quick: 1, a_rico: 1, a_double: 1, a_hone: 1, a_cold: 1, a_pass: 1, a_barbed: 1, a_heart: 1, a_lob: 1, a_rain: 1, a_nimble: 1, a_smoke: 1, a_quiver: 1, a_string: 1, a_volley: 1, a_snare: 1, a_wire: 1, a_pit: 1, a_xbow: 1, a_trapper: 1, a_patience: 1, a_spotter: 1, a_smoketrap: 1, a_detonate: 1 } },
-    staff: { name: "Посох", kind: "weapon", icon: "w_staff", critEvery: 4, cards: { m_bolt: 1, m_foresee: 1, m_frost: 1, m_arc: 1, m_focus: 1, m_spark: 1, m_barrier: 1, m_blast: 1, m_elements: 1, m_power: 1, m_relay: 1, m_boltmaster: 1, m_boltstorm: 1, m_triple: 1, m_rune: 1, m_flow: 1 } }
+    sword: { name: "Меч",   kind: "weapon", icon: "w_sword", critEvery: 4, cards: { w_strike: 1, w_defend: 1, w_ram: 1, w_cleave: 1, w_swordshield: 1, w_warcry: 1, w_wall: 1, w_guard: 1, w_bash: 1, w_unbreak: 1, w_spikes: 1, w_stance: 1, w_temper: 1, w_comrades: 1, w_heavy: 1, w_feed: 1, w_dash: 1, w_flurry: 1, w_second: 1, w_taunt: 1, w_trance: 1, w_chop: 1, w_cleaver: 1, w_bulwark: 1, w_parry: 1 } },
+    bow:   { name: "Лук",   kind: "weapon", icon: "w_bow",   critEvery: 3, cards: { a_shot: 1, a_defend: 1, a_heavy: 1, a_retreat: 1, a_cloak: 1, a_bounce: 1, a_aimed: 1, a_steady: 1, a_power: 1, a_cover: 1, a_longshot: 1, a_quick: 1, a_rico: 1, a_double: 1, a_hone: 1, a_cold: 1, a_pass: 1, a_barbed: 1, a_heart: 1, a_lob: 1, a_rain: 1, a_nimble: 1, a_smoke: 1, a_quiver: 1, a_string: 1, a_volley: 1, a_snare: 1, a_wire: 1, a_pit: 1, a_xbow: 1, a_trapper: 1, a_patience: 1, a_spotter: 1, a_smoketrap: 1, a_detonate: 1 } },
+    staff: { name: "Посох", kind: "weapon", icon: "w_staff", critEvery: 4, cards: { m_bolt: 1, m_foresee: 1, m_frost: 1, m_arc: 1, m_focus: 1, m_spark: 1, m_barrier: 1, m_blast: 1, m_elements: 1, m_power: 1, m_relay: 1, m_boltmaster: 1, m_boltstorm: 1, m_triple: 1, m_rune: 1, m_flow: 1, m_firebolt: 1, m_lance: 1, m_ward: 1, m_siphon: 1 } }
   },
 
   // ---------- Герои ----------
@@ -659,7 +671,9 @@ window.GAME_CONFIG = {
     campChoice: true,
     // Wide Range 2.0: магазин героя (пока бесплатный): у каждого героя свои карты его класса по редкостям rarities, взять до picks
     //   06.12: remove — услуга «Сжечь карту» (удалить одну карту колоды, как у торговца в StS), бесплатно и вне лимита picks
-    shop: { picks: 2, rarities: ["common", "common", "uncommon", "uncommon", "rare"], remove: true },
+    //   полишинг 06.12: kinds — что лежит в слоте (attack — карта с уроном, block — с бронёй без урона, any — любая): в магазине всегда
+    //   есть простые атаки и защита, а не одни скиллы
+    shop: { picks: 2, rarities: ["common", "common", "uncommon", "uncommon", "rare"], kinds: ["attack", "block", "attack", "any", "any"], remove: true },
     // Wide Range 2.0 (js/minions.js): Вожак и миньоны — самый толстый враг боя Вожак, враги с базовым ХП ≤ ratio × его ХП — Миньоны.
     //   Вожак пал — миньоны сбегают (бой кончается досрочно). enabled: false — выключено
     //   special: true — хитрые враги (Шаман, Ведьма…) рядом с вожаком тоже миньоны; false — хитрые никогда не сбегают
