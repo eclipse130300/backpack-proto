@@ -19,6 +19,7 @@ BP.RunMap = (function () {
 
   // ---------- Генерация ----------
   function generate(cfg) {
+    if (cfg.meta.map.layout === "sts") return generateSts(cfg);
     const mc = cfg.meta.map, F = mc.floors, W = mc.width, floors = [];
     for (let f = 1; f <= F; f++) {
       const row = [];
@@ -54,6 +55,40 @@ BP.RunMap = (function () {
       nxt.forEach((m) => { if (!cur.some((n) => n.next.includes(m.id))) { const src = cur.find((n) => n.x === m.x) || cur[0]; src.next.push(m.id); } });
     }
     placeMforges(floors, mc);
+    const boss = { id: "boss", f: F + 1, x: Math.floor(W / 2), type: "boss", next: [] };
+    floors[floors.length - 1].forEach((n) => (n.next = ["boss"]));
+    floors.push([boss]);
+    return { floors };
+  }
+
+  // Wide Range 2.0 (06.12): карта как в Slay the Spire (акт 1). Этажи 1..firstFights — бои; shopFloors — весь этаж магазины;
+  //   campFloors — весь этаж костры (последний перед боссом); остальные — по весам weights (стычка / бой / ивент / элита / костёр / магазин).
+  //   Элита не раньше eliteFrom, костёр не раньше campFrom и не на этаже прямо перед этажом-костром; на одной дорожке подряд
+  //   не бывает двух костров, двух магазинов или двух элит.
+  function generateSts(cfg) {
+    const mc = cfg.meta.map, F = mc.floors, W = mc.width, floors = [];
+    const fixed = (f) => (f <= (mc.firstFights || 1) ? "w2" : (mc.shopFloors || []).includes(f) ? "shop" : (mc.campFloors || [F]).includes(f) ? "camp" : null);
+    for (let f = 1; f <= F; f++) {
+      const row = [];
+      for (let x = 0; x < W; x++) {
+        let type = fixed(f);
+        if (!type) {
+          const w = Object.assign({}, mc.weights), prev = floors[f - 2] && floors[f - 2][x];
+          if (f < (mc.eliteFrom || 4)) delete w.elite;
+          if (f < (mc.campFrom || 4) || (mc.campFloors || [F]).includes(f + 1)) delete w.camp;
+          if ((mc.shopFloors || []).some((sf) => Math.abs(sf - f) <= 1)) delete w.shop;
+          if (prev && ["camp", "shop", "elite"].includes(prev.type)) delete w[prev.type];
+          type = pickWeighted(w);
+        }
+        row.push({ id: `n${f}_${x}`, f, x, type, next: [] });
+      }
+      floors.push(row);
+    }
+    for (let i = 0; i < floors.length - 1; i++) {
+      const cur = floors[i], nxt = floors[i + 1];
+      cur.forEach((n) => { n.next = [n.x - 1, n.x, n.x + 1].filter((x) => x >= 0 && x < W).filter((x) => x === n.x || Math.random() < 0.45).map((x) => nxt[x].id); });
+      nxt.forEach((m) => { if (!cur.some((n) => n.next.includes(m.id))) (cur.find((n) => n.x === m.x) || cur[0]).next.push(m.id); });
+    }
     const boss = { id: "boss", f: F + 1, x: Math.floor(W / 2), type: "boss", next: [] };
     floors[floors.length - 1].forEach((n) => (n.next = ["boss"]));
     floors.push([boss]);
@@ -132,7 +167,8 @@ BP.RunMap = (function () {
     const n = node(state, v.result.winner);
     state.run.node = n.id; state.run.visited.push(n.id); state.run.floor = n.f; state.run.vote = null;
     Object.values(state.players).forEach((p) => (p.ready = false));
-    state.reward = null; state.forge = null; state.mforge = null; state.campResult = null;
+    state.reward = null; state.forge = null; state.mforge = null; state.campResult = null; state.node = null;
+    if (BP.Nodes && ["event", "shop"].includes(n.type) || (BP.Nodes && n.type === "camp" && state.config.meta.campChoice)) { BP.Nodes.enter(state, n); return null; } // Wide Range 2.0
     if (["w2", "w3", "elite", "boss"].includes(n.type)) { BP.Engine.startFight(state, makeEncounter(state, n)); return null; }
     if (n.type === "camp") { state.phase = "camp"; BP.Meta.camp(state); return null; }
     if (n.type === "forge") { state.phase = "forge"; state.forge = { done: {} }; BP.Meta.refreshView(state); return null; }
@@ -194,8 +230,8 @@ BP.RunMap = (function () {
     return "reward";
   }
 
-  const LABEL = { w2: "Стычка", w3: "Бой", elite: "Элита", camp: "Костёр", forge: "Кузница", mforge: "Мердж-кузня", treasure: "Сокровище", boss: "Босс" };
-  const ICON = { w2: "⚔", w3: "⚔⚔", elite: "💀", camp: "🔥", forge: "⚒", mforge: "✦", treasure: "💎", boss: "👑" };
+  const LABEL = { w2: "Стычка", w3: "Бой", elite: "Элита", camp: "Костёр", forge: "Кузница", mforge: "Мердж-кузня", treasure: "Сокровище", boss: "Босс", shop: "Магазин", event: "Ивент" };
+  const ICON = { w2: "⚔", w3: "⚔⚔", elite: "💀", camp: "🔥", forge: "⚒", mforge: "✦", treasure: "💎", boss: "👑", shop: "🛒", event: "❓" };
   const label = (t) => LABEL[t] || t;
 
   return { generate, options, openVote, vote, go, node, nodes, afterWin, makeEncounter, label, ICON, PICK_MS };

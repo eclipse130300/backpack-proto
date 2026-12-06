@@ -309,7 +309,7 @@ BP.Sim = (function () {
   function botNode(s, opts) {
     const hp = s.heroes.reduce((a, h) => a + (h.alive ? h.hp : 0), 0) / s.heroes.reduce((a, h) => a + h.maxHp, 0);
     const by = (t) => opts.filter((id) => BP.RunMap.node(s, id).type === t);
-    const pref = hp < 0.5 ? ["mforge", "camp", "treasure", "w2", "forge", "w3", "elite"] : hp > 0.75 ? ["mforge", "treasure", "elite", "w3", "forge", "w2", "camp"] : ["mforge", "treasure", "w2", "forge", "w3", "camp", "elite"];
+    const pref = hp < 0.5 ? ["mforge", "camp", "shop", "treasure", "event", "w2", "forge", "w3", "elite"] : hp > 0.75 ? ["mforge", "treasure", "shop", "elite", "event", "w3", "forge", "w2", "camp"] : ["mforge", "treasure", "shop", "event", "w2", "forge", "w3", "camp", "elite"];
     for (const t of pref) { const l = by(t); if (l.length && (t !== "forge" || Math.random() < 0.6)) return rand(l); }
     return rand(opts);
   }
@@ -327,6 +327,7 @@ BP.Sim = (function () {
       const p = Math.random() < 0.7 ? BP.MForge.randomMerge(s, h.id) : null;
       if (!p || act(s, { a: "mforge", hero: h.id, card: p[0], ally: p[1], allyCard: p[2] })) act(s, { a: "mforge", hero: h.id, skip: true });
     });
+    if (s.phase === "node") BP.Nodes.bot(s, act); // Wide Range 2.0: костёр / магазин / ивент
     act(s, { a: "metaReady" });
   }
 
@@ -371,7 +372,7 @@ BP.Sim = (function () {
       }
       if (cur) end();
       if (s.phase === "map") { act(s, { a: "mapVote", node: botNode(s, BP.RunMap.options(s)) }); act(s, { a: "mapGo" }); continue; }
-      if (["reward", "forge", "mforge", "camp"].includes(s.phase)) { botMeta(s); continue; }
+      if (["reward", "forge", "mforge", "camp", "node"].includes(s.phase)) { botMeta(s); continue; }
       if (s.phase === "won") { act(s, { a: "next" }); continue; } // старый режим без меты
       break;
     }

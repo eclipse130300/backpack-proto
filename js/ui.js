@@ -201,6 +201,10 @@ BP.UI = (function () {
       case "reward-tab": BP.UIMeta.toggleOpen(el.dataset.hero); render(); break; // правки 26.11: вкладка героя на экране награды
       case "reward-pick": BP.UIMeta.toggleOpen(null); BP.Session.dispatch({ a: "rewardPick", hero: el.dataset.hero, idx: +el.dataset.idx }); break; // после выбора — следующий свой герой
       case "forge": BP.Session.dispatch({ a: "forge", hero: el.dataset.hero, card: el.dataset.card, op: el.dataset.op }); break;
+      // Wide Range 2.0: костёр / магазин / ивент (js/ui-nodes.js)
+      case "node-pick": if (el.dataset.need) { ui.nodeSel = { hero: el.dataset.hero, idx: +el.dataset.idx }; render(); } else { ui.nodeSel = null; BP.Session.dispatch({ a: "nodePick", hero: el.dataset.hero, idx: +el.dataset.idx }); } break;
+      case "node-card": ui.nodeSel = null; BP.Session.dispatch({ a: "nodePick", hero: el.dataset.hero, idx: +el.dataset.idx, card: el.dataset.card }); break;
+      case "node-cancel": ui.nodeSel = null; render(); break;
       case "meta-ready": { const me = s.players[BP.Session.myPid]; BP.Session.dispatch({ a: "metaReady", value: !(me && me.ready) }); break; }
       case "upgrades-view": ui.modal = "upgrades"; render(); break;
       case "mf-select": ui.mfSel = { hero: el.dataset.hero, card: el.dataset.card }; render(); break;

@@ -4,7 +4,7 @@ window.BP = window.BP || {};
 
 BP.UIMeta = (function () {
   const esc = (s) => BP.UIGame.esc(s);
-  const PHASES = ["map", "reward", "camp", "forge", "mforge", "victory"];
+  const PHASES = ["map", "reward", "camp", "forge", "mforge", "node", "victory"];
   const RAR = { common: "обычная", uncommon: "средняя", rare: "редкая" };
   let anim = null; // рулетка выбора пути
 
@@ -15,7 +15,7 @@ BP.UIMeta = (function () {
   // ---------- Верхняя панель ----------
   function top(s) {
     const F = s.config.meta.map.floors + 1;
-    const title = { map: "Карта похода — куда идём?", reward: s.reward && s.reward.kind === "treasure" ? "💎 Сокровище" : "Награда за бой", camp: "🔥 Костёр", forge: "⚒ Кузница", mforge: "✦ Мердж-кузня", victory: "👑 Забег пройден!" }[s.phase];
+    const title = { map: "Карта похода — куда идём?", reward: s.reward && s.reward.kind === "treasure" ? "💎 Сокровище" : "Награда за бой", camp: "🔥 Костёр", forge: "⚒ Кузница", mforge: "✦ Мердж-кузня", victory: "👑 Забег пройден!", node: s.phase === "node" ? BP.UINodes.title(s) : "" }[s.phase];
     return `<div class="topbar"><span class="title">${title}</span><span class="chip">Этаж ${s.run.floor}/${F}</span><span class="chip">Боёв: ${s.run.fights}</span>
       <span class="grow"></span>${readyChips(s)}${BP.Session.code ? `<span class="chip">🔑 ${esc(BP.Session.code)}</span>` : `<span class="chip">локально</span>`}
       ${BP.Session.isHost() ? `<button data-act="settings">⚙</button>` : ""}
@@ -23,7 +23,7 @@ BP.UIMeta = (function () {
   }
 
   function readyChips(s) {
-    if (!["reward", "camp", "forge", "mforge"].includes(s.phase)) return "";
+    if (!["reward", "camp", "forge", "mforge", "node"].includes(s.phase)) return "";
     return `<span class="ready-list row">${BP.Engine.metaPlayers(s).map((pid) => { const p = s.players[pid]; return p ? `<span class="chip ${p.ready ? "ok" : ""}">${p.ready ? "✅" : "⏳"} ${esc(p.name)}</span>` : ""; }).join("")}</span>`;
   }
 
@@ -68,7 +68,7 @@ BP.UIMeta = (function () {
     const left = BP.Engine.metaPlayers(s).filter((p) => v.votes[p] === undefined).map((p) => pname(s, p));
     const status = v.result ? (v.result.tied.length > 1 ? "Ничья — тянем жребий…" : "Путь выбран!")
       : `Нажмите на светящийся узел, чтобы проголосовать. Ждём голос: ${left.map(esc).join(", ") || "—"}. Ничья — решает жребий.`;
-    const legend = ["w2", "w3", "elite", "mforge", "camp", "forge", "boss"].map((t) => `<span>${BP.RunMap.ICON[t]} ${esc(BP.RunMap.label(t))}</span>`).join("");
+    const legend = (s.config.meta.map.layout === "sts" ? ["w2", "w3", "event", "elite", "camp", "shop", "boss"] : ["w2", "w3", "elite", "mforge", "camp", "forge", "boss"]).map((t) => `<span>${BP.RunMap.ICON[t]} ${esc(BP.RunMap.label(t))}</span>`).join("");
     return `<div class="mscreen"><div class="mstatus">${status}</div>
       <div class="mapbox" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${lines}</svg>${nodes}</div>
       <div class="mlegend">${legend}</div>${party(s, me)}</div>`;
@@ -202,7 +202,7 @@ BP.UIMeta = (function () {
   }
 
   function render(s, me, ui) {
-    const body = { map: renderMap, reward: renderReward, camp: renderCamp, forge: renderForge, mforge: renderMforge, victory: renderVictory }[s.phase](s, me, ui);
+    const body = { map: renderMap, reward: renderReward, camp: renderCamp, forge: renderForge, mforge: renderMforge, victory: renderVictory, node: (a, b, c) => BP.UINodes.render(a, b, c, readyBar, party) }[s.phase](s, me, ui);
     return `<div class="game meta ${ui.showLog ? "with-log" : ""}">${top(s)}<div class="mbody">${body}</div>${ui.showLog ? BP.UIGame.renderLog(s) : ""}</div>`;
   }
 

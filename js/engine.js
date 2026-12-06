@@ -69,6 +69,7 @@ BP.Engine = (function () {
     state.enc = enc; state.turn = 0; state.phase = "players"; state.inspire = 0;
     state.enemies = []; state.stagCount = {}; state.focusHero = null;
     state.enemies = enc.enemies.map((ec) => { const e = makeEnemy(state, ec.type, ec.col, ec.row); return e; });
+    if (BP.Minions) BP.Minions.setup(state); // Wide Range 2.0: вожак и миньоны, Ярость последнего (js/minions.js)
     BP.Reinforce.setup(state, enc); // подкрепления (tests.reinforcements) — js/reinforce.js
     state.heroes.forEach((h, i) => {
       const hc = cfg.heroes[i];
@@ -92,7 +93,9 @@ BP.Engine = (function () {
     const ed = state.config.enemies[type], k = (state.enc && state.enc.hpMult) || 1; // beta-meta: ХП и броня растут по этажам
     const hp = Math.max(1, Math.round(ed.hp * k)), dk = (state.enc && state.enc.dmgMult) || 1;
     const actions = clone(ed.actions);
-    if (dk !== 1) actions.forEach((a) => { if (a.damage) a.damage = Math.max(1, Math.round(a.damage * dk)); });
+    // Wide Range 2.0: rules.soloMult — удары по ОДНОМУ герою (без targets > 1) сильнее (угроза по одной цели)
+    const sk = state.config.rules.soloMult || 1;
+    actions.forEach((a) => { if (a.damage) a.damage = Math.max(1, Math.round(a.damage * dk * ((a.targets || 1) > 1 ? 1 : sk))); });
     const armor = Math.round((ed.armor || 0) * k);
     return { uid: "e" + state.seq++, type, name: ed.name, hp, maxHp: hp, block: 0, armor, maxArmor: armor, // броня — js/mech.js
       col, row, actions, actionIndex: 0, intent: null, lastAct: -1,
@@ -182,6 +185,7 @@ BP.Engine = (function () {
       log(state, e.name, "погиб");
       if (BP.Wide2) BP.Wide2.onKill(state, e, heroId); // Кости: Метка смерти, Некромантия
       if (BP.Foes2) BP.Foes2.onDeath(state, e); // Споры
+      if (BP.Minions) BP.Minions.onDeath(state, e); // Wide Range 2.0: миньоны сбегают, Ярость последнего
     }
     return amount;
   }
@@ -407,6 +411,7 @@ BP.Engine = (function () {
     if (!m.enabled) return "Мердж выключен";
     if (ally.id === hero.id) return "Мердж — только в карту союзника";
     if (!ally.alive) return "Союзник пал";
+    if (m.perTurn && (state.turnStats.merges[hero.id] || 0) >= m.perTurn) return `Мердж — не больше ${m.perTurn} за ход у героя`; // Wide Range 2.0
     const cost = C().mergeCost(state, hero, card, allyCard); // + налог массовки (29.11 (2))
     if (!canPay(state, hero, cost)) return `Мердж стоит ${cost} энергии — не хватает`;
     const before = clone(allyCard);
@@ -563,6 +568,7 @@ BP.Engine = (function () {
       const la = e.actions[e.lastAct]; if (la && la.once) (e.used = e.used || {})[e.lastAct] = true; // действие «один раз за бой»
     }
     if (BP.Foes2) BP.Foes2.afterAct(state, e); // Ритуал, броня во сне
+    if (BP.Minions) BP.Minions.afterAct(state, e); // Wide Range 2.0: Ярость, эскалация
   }
 
   function endEnemyPhase(state) {
@@ -616,8 +622,12 @@ BP.Engine = (function () {
         if (state.phase !== "mforge") return "Сейчас не мердж-кузня";
         if (!hero || (!owns && !isHost)) return "Это не ваш герой";
         return act.skip ? BP.MForge.skip(state, hero) : BP.MForge.apply(state, hero, act.card, state.heroes.find((h) => h.id === act.ally), act.allyCard);
+      case "nodePick": // Wide Range 2.0: костёр / магазин / ивент (js/nodes.js)
+        if (state.phase !== "node") return "Сейчас не узел карты";
+        if (!hero || (!owns && !isHost)) return "Это не ваш герой";
+        return BP.Nodes.pick(state, hero, act.idx, act.card);
       case "metaReady": {
-        if (!["reward", "forge", "mforge", "camp"].includes(state.phase)) return "Нечего подтверждать";
+        if (!["reward", "forge", "mforge", "camp", "node"].includes(state.phase)) return "Нечего подтверждать";
         if (!state.players[pid]) return "Нет игрока";
         const mineLeft = state.heroes.filter((h) => h.owner === pid && !metaDone(state, h));
         if (act.value !== false && mineLeft.length) return "Сначала сделайте выбор за всех своих героев";
@@ -685,6 +695,7 @@ BP.Engine = (function () {
     if (state.phase === "reward") return !!(state.reward && state.reward.picks[h.id]);
     if (state.phase === "forge") return !!(state.forge && state.forge.done[h.id]);
     if (state.phase === "mforge") return !!(state.mforge && state.mforge.done[h.id]);
+    if (state.phase === "node") return BP.Nodes.isDone(state, h);
     return true;
   }
 
@@ -714,5 +725,5 @@ BP.Engine = (function () {
     return s;
   }
 
-  return { createRun, startFight, applyAction, enemyStep, playerLeft, playerBack, publicState, requiredPlayers, metaPlayers, metaDone, canPay, log, makeCard, vectorAoe, push, pushN, hurtEnemy, hurtHero, makeEnemy, arrive, fxPublic: fx };
+  return { computeIntent, createRun, startFight, applyAction, enemyStep, playerLeft, playerBack, publicState, requiredPlayers, metaPlayers, metaDone, canPay, log, makeCard, vectorAoe, push, pushN, hurtEnemy, hurtHero, makeEnemy, arrive, fxPublic: fx };
 })();

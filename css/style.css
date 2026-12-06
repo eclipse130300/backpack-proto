@@ -691,3 +691,9 @@ button.evo-btn { background: #6a3aa8; border-color: #b77cff; color: #fff; }
 .hero.token .hst-row .sep { width: 1px; height: 14px; background: #ffffff40; margin: 0 4px; }
 .st-chip.turn { border-style: dashed; background: #ffffff0a; }
 @media (max-height: 860px) { .heroes { margin-top: 26px; } }
+
+/* Wide Range 2.0 (06.12): экраны ивента / костра / магазина (js/ui-nodes.js) */
+.nopts { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
+.nopt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px; border-radius: 8px; background: rgba(255,255,255,0.03); }
+.nopt.on { outline: 2px solid #d4a94f; }
+.nopt .ncard { flex-basis: 100%; }

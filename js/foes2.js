@@ -141,6 +141,7 @@ BP.Foes2 = (function () {
         const cells = freeNear(state, e.col, e.row).slice(0, it.n || 1);
         const list = cells.map((c) => E().makeEnemy(state, it.enemy, c.col, c.row));
         list.forEach((k) => (k.skip = true)); // в этот ход не бьют
+        if (BP.Minions) BP.Minions.onSummon(state, e, list); // Wide Range 2.0: призванные вожаком — миньоны
         E().arrive(state, list, true);
         log(state, e.name, list.length ? `призывает: ${list.map((k) => k.name).join(", ")}` : "пытается призвать, но места нет");
         return true;

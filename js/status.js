@@ -64,6 +64,7 @@ BP.Status = (function () {
     if (e.weakNext) add("🥀", "Слабость", "Его следующий удар вдвое слабее.");
     if (e.deathMark) add("☠", "Метка смерти", "Умрёт в этот ход — герой получит Кости.");
     if (BP.Wide3) BP.Wide3.statuses(state, e, add); // правки 29.11: счётчики Крови и Костей
+    if (BP.Minions) BP.Minions.statuses(state, e, add); // Wide Range 2.0: Вожак, Миньон, Ярость
     if (BP.Foes2) BP.Foes2.statuses(state, e, add); // правки 26.11: пассивки (Сон, Ритуал, Панцирь, Шипы, Деление, Споры, Злость)
     const tr = BP.Wide2 && BP.Wide2.trapAt(state, e.col, e.row);
     if (tr) add(BP.Wide2.TRAP[tr.kind].icon, BP.Wide2.TRAP[tr.kind].name, "Ловушка лучника на этой клетке.");

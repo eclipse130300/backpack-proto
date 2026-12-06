@@ -40,11 +40,19 @@ BP.Wide = (function () {
     if (!on(state)) return;
     card.wr = true;
     if (card.power) card.noMerge = true;
+    if (simple(state)) { card.mfx = remap(state, card.mfx); card.fxPool = remap(state, card.fxPool); } // Wide Range 2.0: мердж без условий
     const pool = (card.mfx || []).concat(card.fxPool || []); // 04.12: fxPool — свой пул эффектов мерджа карты (выпадают наградой), mfx — вшитые
     card.mfxPool = pool;
     card.mfx = resolveFx(state, card.mfx, !!state.config.tests.merge.mfxFromRewards);
     if (card.ricochet === true) card.ricochet = 1;
     card.avgMerge = !multi(state); // правки 29.11: один донор — урон массовок/мультиударов средним
+  }
+  // Wide Range 2.0 (06.12): простой мердж (tests.merge.simple) — эффекты с условиями заменяются ключевыми словами (config.mergeSimple.remap)
+  const simple = (state) => !!(state && state.config.tests.merge && state.config.tests.merge.simple);
+  function remap(state, ids) {
+    const rm = (state.config.mergeSimple || {}).remap || {}, out = [];
+    (ids || []).forEach((id) => { const x = id in rm ? rm[id] : id; if (x && !out.includes(x)) out.push(x); });
+    return out;
   }
   function addFx(state, card, ids) {
     const have = new Set((card.mfx || []).map((f) => f.id));
@@ -393,9 +401,10 @@ BP.Wide = (function () {
   // Эффекты мерджа, которые можно предложить карте наградой: её пул + общий пул (с весами по стоимости)
   function rewardFx(state, card) {
     const lib = state.config.mergeFx || {}, have = new Set((card.mfx || []).map((f) => f.id)), out = [];
-    (card.mfxPool || []).forEach((id) => { if (lib[id] && !have.has(id) && !lib[id].fixed) out.push({ id, w: 3, own: true }); });
+    (card.mfxPool || []).forEach((id) => { if (lib[id] && !have.has(id) && !lib[id].fixed && !(simple(state) && lib[id].cond)) out.push({ id, w: 3, own: true }); });
     Object.entries(lib).forEach(([id, fx]) => {
       if (!fx.pool || have.has(id) || out.some((o) => o.id === id)) return;
+      if (simple(state) && fx.cond) return; // Wide Range 2.0: без условий
       // 02.12: вес — по БАЗОВОЙ стоимости карты из config (без «Удешевления» и прочих правок), игрок предложений не видит заранее
       const base = (state.config.cards[card.id] || card).cost || 0;
       const w = (fx.w || [1, 1, 1, 1])[Math.min(3, base)];
@@ -404,6 +413,6 @@ BP.Wide = (function () {
     return mergeable(card) ? out : [];
   }
 
-  return { SNAP, on, initCard, addFx, mergeable, mergeBlock, mergeInto, rebuild, release, release0, afterMerge, exhaustPlayed, applyEffect, blockFirst,
+  return { simple, SNAP, on, initCard, addFx, mergeable, mergeBlock, mergeInto, rebuild, release, release0, afterMerge, exhaustPlayed, applyEffect, blockFirst,
     turnStart, turnEnd, fightStart, onAttack, arcaneOf, giverBonus, handRoom, effText, textExtra, tipParts, rewardFx, kindOf, typeOf, addStr, addTough, SIDE, multi, firedText, donorNames };
 })();
