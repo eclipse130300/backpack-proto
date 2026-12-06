@@ -48,6 +48,7 @@ BP.Meta = (function () {
     const e = M(state).early, c = state.config.cards[id];
     if (!e || !state.run || (state.run.floor || 0) >= (e.until || 0)) return false;
     if (c.power) return true;
+    if ((c.effects || []).some((x) => x.type === "str" || x.type === "tough")) return false; // 06.12 (ночь): Сила/Стойкость — с первых боёв (Твёрдая рука)
     const effs = c.effects || [], plain = effs.some((x) => x.type === "damage" || x.type === "block" || x.type === "blockSelf");
     return !plain && effs.some((x) => (e.banFx || []).includes(x.type));
   }
