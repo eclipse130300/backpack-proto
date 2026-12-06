@@ -56,14 +56,14 @@ BP.Wide = (function () {
     return out;
   }
   // Полишинг 06.12: простой мердж — у массовок ограничений нет, у мультиударов один автоматический эффект
-  //   «мердж +1⚡, каждый удар +2/+3» (tests.merge.multiFlat по стоимости, multiTax)
+  //   (правки 06.12, вечер) «мердж: каждый удар + половина урона отданной карты» (do.half), без доплаты ⚡
   const LIMITS = ["aoe_tax", "flat2hit", "flat4"];
   function simpleFixed(state, card) {
     const m = state.config.tests.merge, d = dmgOf(card), multiHit = d && (d.hits || 1) > 1 && card.attack !== "aoe";
     card.mfx = (card.mfx || []).filter((f) => !LIMITS.includes(f.id) || (f.id === "flat4" && !multiHit && card.attack !== "aoe"));
     if (!multiHit) return;
-    const n = (m.multiFlat || [2, 2, 3, 3])[Math.min(3, card.cost || 0)], tax = m.multiTax || 0;
-    card.mfx.unshift({ id: "multi_merge", side: "in", fixed: true, neg: true, do: { flat: n, aoeTax: tax }, text: `Мультиудар: мердж${tax ? ` +${tax}⚡` : ""}, каждый удар +${n}` });
+    const tax = m.multiTax || 0;
+    card.mfx.unshift({ id: "multi_merge", side: "in", fixed: true, neg: true, do: tax ? { half: true, aoeTax: tax } : { half: true }, text: `Мультиудар: мердж${tax ? ` +${tax}⚡` : ""}, каждый удар + половина урона отданной` });
   }
   function addFx(state, card, ids) {
     const have = new Set((card.mfx || []).map((f) => f.id));
@@ -125,7 +125,7 @@ BP.Wide = (function () {
       dst.fired.push({ side, text: fx.text, id: fx.id });
       const mod = {}, now = {};
       Object.keys(fx.do || {}).forEach((k) => {
-        if (k === "flat" || k === "aoeTax" || k === "mergeTax") return;
+        if (k === "flat" || k === "half" || k === "aoeTax" || k === "mergeTax") return;
         // правки 30.11: «×2 второй карты» — плашка удваивает урон/броню ДРУГОЙ карты пары (в обе стороны):
         //   плашка у принимающей (in) — удваивается то, что принесла отдаваемая; у отдаваемой (out) — своё число принимающей
         if (k === "dbl") { mod[side === "in" ? "dblGiven" : "dblHost"] = fx.do.dbl; return; }
@@ -172,6 +172,7 @@ BP.Wide = (function () {
     if (mods.dblHost === "dmg" && hd0 && dst.attack !== "aoe" && (hd0.hits || 1) === 1) hd0.amount *= 2;
     if (mods.dblHost === "block" && bl0) bl0.amount *= 2;
     const hostFx = ((dst.mfx || []).find((f) => f.do && f.do.flat) || { do: {} }).do, hostFlat = hostFx.flat !== undefined ? Math.max(hostFx.flat, dst.capUp || 0) : undefined, hostFlatTotal = !!hostFx.total;
+    const hostHalf = (dst.mfx || []).some((f) => f.do && f.do.half); // правки 06.12 (вечер): мультиудар — половина урона донора на каждый удар
     donors.forEach((d) => {
       const db = d.wBase || d, dd = (db.effects || []).find((e) => e.type === "damage");
       let hd = dmgOf(dst);
@@ -181,6 +182,7 @@ BP.Wide = (function () {
         // flat у хозяина: «total» — на все удары вместе (2 удара и +2 → по +1 на удар), иначе на каждый удар
         const ft = hostFlatTotal && (hd && hd.hits > 1) ? Math.max(1, Math.round(hostFlat / hd.hits)) : hostFlat;
         if (hd && hostFlat !== undefined && dst.avgMerge) hd.amount = Math.max(hd.amount, Math.ceil((hd.amount + add) / 2)); // 29.11: среднее
+        else if (hd && hostHalf) hd.amount += Math.floor(add / 2);
         else if (hd) hd.amount += hostFlat !== undefined ? ft : add;
         else { // атака в защиту/навык: хозяин бьёт цель донора, своя броня — своему герою
           ["target", "attack", "area", "shape", "fixedShape", "fixed", "shapeSteps", "shapeName", "rays"].forEach((k) => { if (db[k] !== undefined) dst[k] = clone(db[k]); else delete dst[k]; });

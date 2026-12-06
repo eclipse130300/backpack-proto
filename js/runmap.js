@@ -69,9 +69,10 @@ BP.RunMap = (function () {
     const mc = cfg.meta.map, F = mc.floors, W = mc.width, floors = [];
     const fixed = (f) => (f <= (mc.firstFights || 1) ? "w2" : (mc.shopFloors || []).includes(f) ? "shop" : (mc.campFloors || [F]).includes(f) ? "camp" : null);
     for (let f = 1; f <= F; f++) {
-      const row = [];
+      const row = [], mix = (mc.mixFloors || {})[f]; // 06.12 (вечер): этаж-выбор (например, 2: магазин или ивент — каждый тип хотя бы раз)
+      const mixRow = mix ? shuffle(Array.from({ length: W }, (_, i) => mix[i % mix.length])) : null;
       for (let x = 0; x < W; x++) {
-        let type = fixed(f);
+        let type = mixRow ? mixRow[x] : fixed(f);
         if (!type) {
           const w = Object.assign({}, mc.weights), prev = floors[f - 2] && floors[f - 2][x];
           if (f < (mc.eliteFrom || 4)) delete w.elite;

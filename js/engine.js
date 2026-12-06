@@ -186,6 +186,7 @@ BP.Engine = (function () {
       log(state, e.name, "погиб");
       if (BP.Wide2) BP.Wide2.onKill(state, e, heroId); // Кости: Метка смерти, Некромантия
       if (BP.Foes2) BP.Foes2.onDeath(state, e); // Споры
+      if (BP.Wide6) BP.Wide6.onKill(state); // 06.12 (вечер): счётчик убийств боя, крит-карты дешевле
       if (BP.Minions) BP.Minions.onDeath(state, e); // Wide Range 2.0: миньоны сбегают, Ярость последнего
     }
     return amount;
@@ -343,10 +344,12 @@ BP.Engine = (function () {
       });
       hits.forEach((h) => { const e = state.enemies.find((x) => x.uid === h.enemy); if (e) e.mark = false; }); // Метка потрачена
       if (BP.Wide2) BP.Wide2.afterHits(state, hero, card, t, hits); // лучник бьёт по ловушкам
+      if (BP.Wide6) BP.Wide6.afterHits(state, hero, card, hits); // 06.12 (вечер): криты героя за бой
       notes.push(Object.entries(per).map(([n, a]) => `${n}: ${a.join("+")}`).join(", "));
     }
 
-    const BO = (a) => BP.Mech.blockOf(hero, a); // + Стойкость героя (js/mech.js)
+    let bb = BP.Wide6 ? BP.Wide6.blockBonus(state, hero, card) : 0; // 06.12 (вечер): хлеб-защита с условием — к первой броне карты
+    const BO = (a) => { const v = BP.Mech.blockOf(hero, a + bb); bb = 0; return v; }; // + Стойкость героя (js/mech.js)
     card.effects.forEach((ef) => {
       const wr = BP.Wide && BP.Wide.on(state) ? BP.Wide.applyEffect(state, hero, card, ef, tHero, primary, t, hits) : null; // wide-range (js/wide.js, js/wide2.js)
       if (wr !== null) { if (wr) notes.push(wr); return; }
@@ -383,6 +386,7 @@ BP.Engine = (function () {
     });
 
     // beta-meta: улучшения карты забега (js/meta.js)
+    if (BP.Wide6) BP.Wide6.afterPlay(state, hero, card); // 06.12 (вечер): «растёт до конца боя»
     if (card.upInspire) { state.inspire = (state.inspire || 0) + card.upInspire; notes.push(`следующая атака пати +${state.inspire * 50}%`); }
     if (card.upKillEnergy && (state.playKills || []).length) { hero.energy += card.upKillEnergy; notes.push(`добивание: +${card.upKillEnergy} энергии`); }
     if (card.upDraw) { drawCards(state, hero, card.upDraw); notes.push(`добор +${card.upDraw}`); }
@@ -392,7 +396,7 @@ BP.Engine = (function () {
     if (card.returnOnKill && primary && !primary.alive) { hero.hand.push(realCard); notes.push(`«${card.name}» вернулась в руку`); }
     else if (realCard.echo) { // правки 26.11: «Кровавое эхо» — возврат стоит 3 ХП; 04.12: возвращается каждый раз (без лимита за бой)
       hero.hand.push(realCard); notes.push(`эхо: «${card.name}» вернулась в руку`);
-      if (realCard.echoCost) { hero.hp = Math.max(1, hero.hp - realCard.echoCost); notes.push(`${hero.name} −${realCard.echoCost} ХП`); }
+      if (realCard.echoCost) { hurtHero(state, hero, realCard.echoCost); notes.push(`эхо бьёт ${hero.name}: ${realCard.echoCost} урона`); } // 06.12 (вечер): настоящий урон — сначала по броне
     }
     else if (BP.Wide && BP.Wide.on(state)) { delete realCard._bf; const rc = BP.Wide.release(state, realCard, true); if (!BP.Wide.exhaustPlayed(state, hero, rc)) BP.Deck.discard(state, hero, rc); } // распад мерджа, Power/Exhaust
     else BP.Deck.discard(state, hero, BP.Gifts.expire(realCard)); // 13.11: режим «на один ход» — в сброс уходит исходная карта

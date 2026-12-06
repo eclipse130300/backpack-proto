@@ -73,6 +73,7 @@ BP.Deck = (function () {
         hero.hand.push(hero.draw.pop());
         if (BP.Wide3) BP.Wide3.onDraw(state); // 29.11: карта сверх обычного добора (Натиск)
         if (BP.Wide2) BP.Wide2.costDown(state, hero.hand[hero.hand.length - 1]); // «Приказ полководца»
+        if (BP.Wide6) BP.Wide6.onDraw(state, hero, hero.hand[hero.hand.length - 1]); // 06.12 (вечер): дешевле за убийства
         if (BP.Wide4) BP.Wide4.onDraw(state, hero, hero.hand[hero.hand.length - 1]); // 04.12: «Ловкость рук» — 0⚡, пока герой не сыграл первую карту хода
         continue;
       }

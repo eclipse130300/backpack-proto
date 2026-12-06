@@ -30,6 +30,7 @@ BP.CardFx = (function () {
   // ---------- эффекты мерджа ----------
   function mfxIcon(fx) {
     const d = fx.do || {}, n = (k) => d[k];
+    if (d.half) return "½⚔"; // правки 06.12 (вечер): мультиудар — половина урона донора
     if (d.flat !== undefined) return `max+${d.flat}⚔`;
     if (n("dmg")) return `+${d.dmg}⚔`;
     if (n("block")) return `+${d.block}🛡`;
@@ -79,6 +80,7 @@ BP.CardFx = (function () {
   // Эффект мерджа словами с мини-иконками (крупная карта): «Карта стоит 2+⚡ → Барьер 🔰 +1»
   function fxSay(fx, card) {
     const d = fx.do || {}, mi = (g) => (g ? `<span class="mi">${esc(g)}</span>` : "");
+    if (d.half) return `Мердж в карту: каждый удар ${mi("⚔")} + половина урона отданной карты`;
     if (d.flat !== undefined && card && card.avgMerge) return `Мердж в карту: удар ${mi("⚔")} = среднее с отданной картой`; // 29.11: один донор
     if (d.flat !== undefined) return `Мердж в карту: максимум ${mi("⚔")} +${capOf(fx, card)} урона`;
     const t = mfxText(fx.text), i = t.indexOf("→");
@@ -92,6 +94,8 @@ BP.CardFx = (function () {
     return left ? `${left} → ${right}` : right;
   }
   function mfxItem(fx, card) {
+    if ((fx.do || {}).half) return { icon: "½⚔", cond: "", word: "каждый удар + ½ урона отданной", say: "Мердж: каждый удар + половина урона отданной",
+      fxSay: fxSay(fx, card), long: "Мультиудар: мердж в эту карту прибавляет к каждому удару половину урона отданной карты (вниз)." };
     if ((fx.do || {}).aoeTax) return { icon: "⚡", val: "+" + fx.do.aoeTax, cond: "!", word: `мердж сюда +${fx.do.aoeTax}⚡`, say: `Мердж сюда стоит на ${fx.do.aoeTax}⚡ дороже`,
       fxSay: `Мердж в эту карту стоит на ${fx.do.aoeTax}<span class="mi">⚡</span> дороже`, long: `Массовка: мердж в неё стоит отдающему на ${fx.do.aoeTax}⚡ больше обычного. Урон отданной карты прибавляется целиком, без капа.` };
     if ((fx.do || {}).flat !== undefined && card && card.avgMerge) // правки 29.11: один донор — удар массовки/мультиудара средним
@@ -129,6 +133,7 @@ BP.CardFx = (function () {
     if (c.dmgFromBlock) add("🧱", "", "Урон = броня", "Урон карты = текущая броня героя.", "Урон = твоя броня");
     if (c.perHand) add("🂠", "×", "× карт в руке", "Урон умножается на число карт в руке героя.", "Урон × карт в руке");
     if (c.perBone) add("🦴", "+" + c.perBone, `+${c.perBone} за Кость`, `+${c.perBone} урона за каждую Кость героя.`, `+${c.perBone} урона за Кость`);
+    if (BP.Wide6) BP.Wide6.parts(c).forEach((p) => add(...p)); // 06.12 (вечер): хлеб с условием
     if (c.coveredOnly) add("⛨", "", "По закрытым", "Бьёт только закрытых врагов — тех, кого прикрывают спереди. Враг один в своей колонке — его можно бить всегда.", "Бьёт только закрытых (или одного в колонке)"); // 29.11 (2)
     if (c.fullMult) add("❤×" + c.fullMult, "", "По целым", `По врагу с полным ХП урон ×${c.fullMult}.`, `По врагу с полным ХП урон ×${c.fullMult}`); // 04.12: Подпитка
     if (c.ignoreCover) add("👻", "", "Сквозь прикрытие", "Мили, но бьёт и врага, которого прикрывают спереди.", "Бьёт и закрытых");

@@ -40,7 +40,16 @@ BP.Meta = (function () {
     const bo = state.run && state.run.bloodOwner; // 05.12: Кровь — билд одного героя
     // полишинг 06.12: cards.*.needs — карта нужна только при ловушках в колоде (Детонация без ловушек — бесполезная награда)
     const deck = (state.run && state.run.decks[hid]) || [], has = (t) => deck.some((sp) => (cfg.cards[sp.id].effects || []).some((e) => e.type === t));
-    return [...set].filter((c) => cfg.cards[c] && !cfg.cards[c].weak && !no.has(c) && !sharedTaken(state, c, hid) && !(cfg.cards[c].bloodOnly && bo !== hid) && !(cfg.cards[c].needs && !has(cfg.cards[c].needs)));
+    return [...set].filter((c) => cfg.cards[c] && !cfg.cards[c].weak && !no.has(c) && !sharedTaken(state, c, hid) && !(cfg.cards[c].bloodOnly && bo !== hid) && !(cfg.cards[c].needs && !has(cfg.cards[c].needs)) && !earlyBan(state, c));
+  }
+  // 06.12 (вечер): meta.early {until, banFx} — до этажа until (не включая) в наградах и магазинах нет Power-карт
+  //   и скиллов на добор/энергию (карта без урона и брони, у которой есть эффект из banFx): сначала собирается «хлеб»
+  function earlyBan(state, id) {
+    const e = M(state).early, c = state.config.cards[id];
+    if (!e || !state.run || (state.run.floor || 0) >= (e.until || 0)) return false;
+    if (c.power) return true;
+    const effs = c.effects || [], plain = effs.some((x) => x.type === "damage" || x.type === "block" || x.type === "blockSelf");
+    return !plain && effs.some((x) => (e.banFx || []).includes(x.type));
   }
 
   // 06.12: общие билды (теги build у карт из meta.extraPool — Кровь, Натиск, жертва…) — билд одного героя.
