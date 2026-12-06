@@ -8,7 +8,7 @@
 // =====================================================================
 window.GAME_CONFIG = {
   // Версия конфига. Если поменялась, старые «Настройки» хоста из браузера не применяются (иначе в них нет новых полей).
-  version: 32,   // 06.12 (вечер): хлеб с условием, колода 8, мультиудар — половина урона, ранний магазин; Wide Range 2.0 (06.12): карта как в StS (ивенты, магазины, костры с выбором), вожак и миньоны, Ярость последнего, эскалация, простой мердж
+  version: 33,   // 06.12 (ночь): Сила/Стойкость, толчки, Предвидение 2⚡; 06.12 (вечер): хлеб с условием, колода 8, мультиудар — половина урона, ранний магазин; Wide Range 2.0 (06.12): карта как в StS (ивенты, магазины, костры с выбором), вожак и миньоны, Ярость последнего, эскалация, простой мердж
   // version 30:   // wide-range, 06.12: Колчан за удержанные карты, удалены 6 карт, общие билды одному герою; правки 05.12: «яркие билды» — Power Натиск/Наводчик/Терпение/Мастер ловушек/Мастер стрел, Вызов, Кровь одного героя; 04.12: правки с доски «Пулы карт» (эффекты мерджа, улучшения, Ловкач, Передача); 30.11: благословения над героем, ведро новых карт (до 2 копий), ×2 второй карты, Предвидение, Статусные билды (Кости)
 
   // ---------- Базовые правила боя ----------
@@ -323,25 +323,30 @@ window.GAME_CONFIG = {
     w_bulwark:  { name: "Крепкий щит",      cost: 1, icon: "shield", target: "self", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "block", amount: 9 }] },
     w_parry:    { name: "Парирование",      cost: 1, icon: "shield", target: "enemy", attack: "melee", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 6 }, { type: "blockSelf", amount: 6 }] },
     // правки 06.12 (вечер): «хлеб с условием» — простые атаки/защиты с прибавкой (bread {k, n}, js/wide6.js)
+    // правки 06.12 (ночь): Сила/Стойкость и отталкивание — по 2 карты Силы/Стойкости каждому классу, карты толчка
+    w_toughen:  { name: "Закалённая броня", cost: 1, icon: "shield", target: "self", rarity: "common", build: ["def"], isNew: true, added: "06.12", effects: [{ type: "block", amount: 5 }, { type: "tough", amount: 2, dur: "fight" }] },
+    w_rage:     { name: "Боевой раж",       cost: 0, icon: "unity",  target: "none", rarity: "common", build: ["str", "ber"], isNew: true, added: "06.12", effects: [{ type: "str", amount: 3, dur: "turn" }] },
+    w_kick:     { name: "Пинок",            cost: 1, icon: "knock",  target: "enemy", attack: "melee", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 5 }, { type: "push" }] },
+    w_shove:    { name: "Щитовой толчок",   cost: 1, icon: "bash",   target: "enemy", attack: "melee", rarity: "common", build: ["def"], isNew: true, added: "06.12", effects: [{ type: "damage", amount: 3 }, { type: "blockSelf", amount: 6 }, { type: "push" }] },
     w_butcher:  { name: "Мясник",           cost: 1, icon: "slash",  target: "enemy", attack: "melee", rarity: "common", isNew: true, added: "06.12", bread: { k: "killsTurn", n: 4 }, effects: [{ type: "damage", amount: 6 }] },
-    w_forge:    { name: "Закалка в бою",    cost: 2, icon: "crush",  target: "enemy", attack: "melee", rarity: "uncommon", isNew: true, added: "06.12", bread: { k: "grow", n: 3 }, effects: [{ type: "damage", amount: 11 }] },
-    w_brace:    { name: "Стойка",           cost: 1, icon: "shield", target: "self", rarity: "common", isNew: true, added: "06.12", bread: { k: "targeted", n: 4 }, effects: [{ type: "block", amount: 7 }] },
+    w_forge:    { name: "Крепнущий удар",    cost: 2, icon: "crush",  target: "enemy", attack: "melee", rarity: "uncommon", isNew: true, added: "06.12", bread: { k: "grow", n: 3 }, effects: [{ type: "damage", amount: 11 }] },
+    w_brace:    { name: "Настороже",           cost: 1, icon: "shield", target: "self", rarity: "common", isNew: true, added: "06.12", bread: { k: "targeted", n: 4 }, effects: [{ type: "block", amount: 7 }] },
     w_crush:    { name: "Сокрушение",       cost: 2, icon: "crush",  target: "enemy", attack: "melee", rarity: "common", isNew: true, added: "06.12", bread: { k: "alone", n: 7 }, effects: [{ type: "damage", amount: 13 }] },
-    w_shieldwall:{ name: "Стена щитов",     cost: 2, icon: "shield", target: "self", rarity: "uncommon", isNew: true, added: "06.12", bread: { k: "crowd", n: 2 }, effects: [{ type: "block", amount: 11 }] },
+    w_shieldwall:{ name: "Живой заслон",     cost: 2, icon: "shield", target: "self", rarity: "uncommon", isNew: true, added: "06.12", bread: { k: "crowd", n: 2 }, effects: [{ type: "block", amount: 11 }] },
     w_defend:   { name: "Защита",           cost: 1, icon: "shield", target: "self", rarity: "common", effects: [{ type: "block", amount: 5 }] },
     w_ram:      { name: "Таран",            cost: 2, icon: "bash",   target: "enemy", attack: "melee", rarity: "common", build: ["def", "str"], mfx: ["atk_dmg2"], effects: [{ type: "damage", amount: 8 }, { type: "push", dir: 1, far: true }] },
     w_cleave:   { name: "Рассечь",          cost: 1, icon: "slash",  target: "enemy", attack: "melee", rarity: "common", mfx: ["draw1"], effects: [{ type: "damage", amount: 7 }] },
     w_swordshield: { name: "Щит и меч",     cost: 1, icon: "bash",   target: "enemy", attack: "melee", rarity: "common", build: ["def"], mfx: ["cost1_block3"], effects: [{ type: "damage", amount: 5 }, { type: "blockSelf", amount: 3 }] }, // правки 30.11: броня 5 → 3 (было сильнее Защиты за ту же цену)
     // правки 29.11: Сила на ход — дешёвая и сильная (как в StS: 0⚡, +2), у карт за 0 эффект мерджа — Удержание
-    w_warcry:   { name: "Боевой клич",      cost: 1, icon: "taunt",  target: "none", ex: true, rarity: "common", build: ["str", "ber"], mfx: ["retain_both"], effects: [{ type: "str", amount: 3, dur: "turn", party: true }] }, // полишинг 06.12: 0⚡ +2 всем → 1⚡ +3 всем
+    w_warcry:   { name: "Боевой клич",      cost: 1, icon: "taunt",  target: "none", ex: true, rarity: "common", build: ["str", "ber"], mfx: ["retain_both"], effects: [{ type: "str", amount: 2, dur: "turn", party: true }] }, // полишинг 06.12: 0⚡ +2 всем → 1⚡ +3 всем // 06.12 (ночь): +3 → +2 на всю пати (Дмитрий: имба)
     w_wall:     { name: "Стена щитов",      cost: 2, icon: "shield", target: "self", rarity: "uncommon", build: ["def"], mfx: ["def_block3"], effects: [{ type: "block", amount: 14 }] }, // 06.12 (вечер), агент: обычная → средняя (вторая средняя защита воина: в магазине не всегда «Стена щитов» w_shieldwall)
     // 26.11: защита для наград — кооперативная броня (себе и союзнику)
     w_guard:    { name: "Строй",            cost: 1, icon: "cover",  target: "none", rarity: "common", build: ["def"], isNew: true, added: "26.11", effects: [{ type: "blockParty", amount: 4 }] }, // 29.11 (2): без цели — карты на союзника не мерджатся, а этой мерджиться можно: вся пати +4 брони
     w_bash:     { name: "Удар щитом",       cost: 1, icon: "bash",   target: "enemy", attack: "melee", dmgFromBlock: true, ignoreCover: true, rarity: "uncommon", build: ["def"], effects: [{ type: "damage", amount: 0 }] },
-    w_unbreak:  { name: "Несокрушимость",   cost: 2, icon: "barrier", target: "none", power: true, rarity: "rare", build: ["def"], effects: [{ type: "keepBlock" }] }, // 06.12: 3⚡ → 2⚡
+    w_unbreak:  { name: "Несокрушимость",   cost: 3, icon: "barrier", target: "none", power: true, rarity: "rare", build: ["def"], effects: [{ type: "keepBlock", party: true }] }, // 06.12: 3⚡ → 2⚡ // 06.12 (ночь): броня не сгорает у всей пати, 3⚡
     w_spikes:   { name: "Шипастый доспех",  cost: 1, icon: "shield", target: "none", power: true, rarity: "common", build: ["def"], effects: [{ type: "thorns", amount: 3 }] },
     w_stance:   { name: "Стойка",           cost: 1, icon: "shield", target: "self", rarity: "common", build: ["def"], fxPool: ["hit_block2"], effects: [{ type: "block", amount: 4 }, { type: "tough", amount: 1, dur: "fight" }] },
-    w_temper:   { name: "Закалка",          cost: 1, icon: "unity",  target: "none", rarity: "common", /* полишинг 06.12: Сила на бой — без Экзоста */ build: ["str"], effects: [{ type: "str", amount: 2, dur: "fight" }] },
+    w_temper:   { name: "Боевой настрой",          cost: 1, icon: "unity",  target: "none", rarity: "common", /* полишинг 06.12: Сила на бой — без Экзоста */ build: ["str"], effects: [{ type: "str", amount: 2, dur: "fight" }] },
     w_comrades: { name: "Ярость товарищей", cost: 2, icon: "unity",  target: "none", power: true, rarity: "uncommon", build: ["str", "merge"], effects: [{ type: "mergeStr", amount: 2 }] }, // 05.12: +2 Силы НА ХОД за каждый мердж в карту героя (было +1 на бой), редкая → средняя
     w_taunt:    { name: "Вызов",            cost: 1, icon: "taunt",  target: "none", rarity: "common", build: ["def"], isNew: true, added: "05.12", effects: [{ type: "tauntAll" }, { type: "blockSelf", amount: 6 }] }, // 05.12: провокация для билда «Шипы»
     w_heavy:    { name: "Тяжёлый удар",     cost: 2, icon: "crush",  target: "enemy", attack: "melee", strMult: 3, rarity: "uncommon", build: ["str"], mfx: ["low_dbl"], effects: [{ type: "damage", amount: 12 }] },
@@ -358,6 +363,10 @@ window.GAME_CONFIG = {
     a_cover:    { name: "Укрытие",            cost: 1, icon: "cover",  target: "self", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "block", amount: 8 }] },
     a_longshot: { name: "Дальний выстрел",    cost: 2, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "uncommon", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 12 }, { type: "blockSelf", amount: 5 }] }, // 06.12 (вечер), агент: обычная → средняя (сильный хлеб за 2⚡ — средний слот награды и магазина не только Power/скиллы)
     // правки 06.12 (вечер): «хлеб с условием» — простые атаки/защиты с прибавкой (bread {k, n}, js/wide6.js)
+    // правки 06.12 (ночь): Сила/Стойкость и отталкивание
+    a_draw:     { name: "Натянуть тетиву",    cost: 1, icon: "aim",    target: "none", rarity: "common", build: ["str"], isNew: true, added: "06.12", effects: [{ type: "str", amount: 2, dur: "fight" }] },
+    a_light:    { name: "Лёгкий шаг",         cost: 1, icon: "cover",  target: "self", rarity: "common", build: ["def"], isNew: true, added: "06.12", effects: [{ type: "block", amount: 6 }, { type: "tough", amount: 1, dur: "fight" }] },
+    a_knock:    { name: "Сбивающая стрела",   cost: 1, icon: "knock",  target: "enemy", attack: "ranged", rarity: "common", build: ["trap"], isNew: true, added: "06.12", effects: [{ type: "damage", amount: 5 }, { type: "push", dir: 1, far: true }] },
     a_marks:    { name: "Меткий выстрел",     cost: 1, icon: "aim",    target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "06.12", bread: { k: "crits", n: 2 }, effects: [{ type: "damage", amount: 6 }] },
     a_hunter:   { name: "Охотник",            cost: 1, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "06.12", bread: { k: "killsFight", n: 2 }, effects: [{ type: "damage", amount: 5 }] },
     a_lie:      { name: "Залечь",             cost: 1, icon: "cover",  target: "self", rarity: "uncommon", isNew: true, added: "06.12", bread: { k: "targeted", n: 4 }, effects: [{ type: "block", amount: 7 }] }, // 06.12 (вечер), агент: обычная → средняя (вторая средняя защита лучника: в магазине не всегда «Плащ теней»)
@@ -413,6 +422,10 @@ window.GAME_CONFIG = {
     m_lance:    { name: "Ледяное копьё",      cost: 2, icon: "bolt",    target: "enemy", attack: "ranged", rarity: "uncommon", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 18 }] }, // 06.12 (вечер), агент: обычная → средняя (сильный хлеб за 2⚡ — средний слот награды и магазина не только Power/скиллы)
     m_shield:   { name: "Магический щит",     cost: 1, icon: "barrier", target: "self", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "block", amount: 8 }] }, // 06.12 (вечер): был m_ward — id совпадал со старым Чародейским щитом
     // правки 06.12 (вечер): «хлеб с условием» — простые атаки/защиты с прибавкой (bread {k, n}, js/wide6.js)
+    // правки 06.12 (ночь): Сила/Стойкость и отталкивание
+    m_will:     { name: "Каменная воля",      cost: 1, icon: "barrier", target: "self", rarity: "common", build: ["def"], isNew: true, added: "06.12", effects: [{ type: "block", amount: 4 }, { type: "tough", amount: 2, dur: "fight" }] },
+    m_surge:    { name: "Прилив силы",        cost: 0, icon: "unity",   target: "none", rarity: "common", build: ["str"], isNew: true, added: "06.12", effects: [{ type: "str", amount: 3, dur: "turn" }] },
+    m_gust:     { name: "Порыв ветра",        cost: 1, icon: "knock",   target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 6 }, { type: "push" }] },
     m_heat:     { name: "Жар",                cost: 2, icon: "fire",    target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "06.12", bread: { k: "killsFight", n: 2 }, effects: [{ type: "damage", amount: 10 }] },
     m_kindle:   { name: "Разгорающаяся искра", cost: 1, icon: "bolt",   target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "06.12", bread: { k: "grow", n: 2 }, effects: [{ type: "damage", amount: 6 }] },
     m_frostskin:{ name: "Ледяная кожа",       cost: 1, icon: "barrier", target: "self", rarity: "uncommon", isNew: true, added: "06.12", bread: { k: "targeted", n: 4 }, effects: [{ type: "block", amount: 7 }] }, // 06.12 (вечер), агент: обычная → средняя (вторая средняя защита мага: в магазине не всегда «Каменная кожа»)
@@ -430,7 +443,7 @@ window.GAME_CONFIG = {
     m_relay:    { name: "Передача",           cost: 0, icon: "purify", target: "ally", noMerge: true, noUps: true, rarity: "uncommon", build: ["merge"], isNew: true, added: "04.12", effects: [{ type: "giveDraw", amount: 1 }] },
     m_spark:    { name: "Разряд",             cost: 1, icon: "bolt",    target: "enemy", attack: "ranged", chain: 1, rarity: "common", mfx: ["draw1"], effects: [{ type: "damage", amount: 7 }] }, // 27.11: 5 → 7; 29.11: прыжки по всем соседям по 50%
     // правки 30.11: «Предвидение» — скилл на любого героя: его следующая атака критует. Мерджится куда угодно (статус получает тот, кто сыграет)
-    m_foresee:  { name: "Предвидение",        cost: 1, icon: "aim",     target: "hero", ex: true, killCheap: true, rarity: "uncommon", isNew: true, added: "30.11", effects: [{ type: "critReady" }] },
+    m_foresee:  { name: "Предвидение",        cost: 2, icon: "aim",     target: "hero", killFree: true, rarity: "uncommon", isNew: true, added: "30.11", effects: [{ type: "critReady" }] }, // 06.12 (ночь): 2⚡, 0⚡ если в этот ход пати кого-то убила; не уходит из боя
     m_barrier:  { name: "Барьер",             cost: 1, icon: "barrier", target: "hero", rarity: "uncommon", noMerge: true, effects: [{ type: "barrier", amount: 1 }] }, // 29.11 (2): на союзника — не мерджится
     m_ward:     { name: "Чародейский щит",    cost: 1, icon: "barrier", target: "self", rarity: "common", mfx: ["draw1"], effects: [{ type: "block", amount: 6 }] },
     m_blast:    { name: "Взрыв",              cost: 2, icon: "nova",    target: "cell", attack: "aoe", area: "adjacent", rarity: "uncommon", build: ["aoe", "trap"], mfx: ["aoe_tax"], effects: [{ type: "damage", amount: 5 }, { type: "pushOut" }] },
@@ -465,9 +478,9 @@ window.GAME_CONFIG = {
   // critEvery — крит раз в N ударов картами этого оружия; счётчик живёт весь бой. 0 — без крита.
   // cards — все карты героя (пул наград и колода). Стартовая колода — meta.start.
   weapons: {
-    sword: { name: "Меч",   kind: "weapon", icon: "w_sword", critEvery: 4, cards: { w_strike: 1, w_defend: 1, w_ram: 1, w_cleave: 1, w_swordshield: 1, w_warcry: 1, w_wall: 1, w_guard: 1, w_bash: 1, w_unbreak: 1, w_spikes: 1, w_stance: 1, w_temper: 1, w_comrades: 1, w_heavy: 1, w_feed: 1, w_dash: 1, w_flurry: 1, w_second: 1, w_taunt: 1, w_trance: 1, w_chop: 1, w_cleaver: 1, w_bulwark: 1, w_parry: 1, w_butcher: 1, w_forge: 1, w_brace: 1, w_crush: 1, w_shieldwall: 1 } },
-    bow:   { name: "Лук",   kind: "weapon", icon: "w_bow",   critEvery: 3, cards: { a_shot: 1, a_defend: 1, a_heavy: 1, a_retreat: 1, a_cloak: 1, a_bounce: 1, a_aimed: 1, a_steady: 1, a_power: 1, a_cover: 1, a_longshot: 1, a_quick: 1, a_rico: 1, a_double: 1, a_hone: 1, a_cold: 1, a_pass: 1, a_barbed: 1, a_heart: 1, a_lob: 1, a_rain: 1, a_nimble: 1, a_smoke: 1, a_quiver: 1, a_string: 1, a_volley: 1, a_snare: 1, a_wire: 1, a_pit: 1, a_xbow: 1, a_trapper: 1, a_patience: 1, a_spotter: 1, a_smoketrap: 1, a_detonate: 1, a_marks: 1, a_hunter: 1, a_lie: 1, a_series: 1, a_finish: 1 } },
-    staff: { name: "Посох", kind: "weapon", icon: "w_staff", critEvery: 4, cards: { m_bolt: 1, m_foresee: 1, m_frost: 1, m_arc: 1, m_focus: 1, m_spark: 1, m_barrier: 1, m_blast: 1, m_elements: 1, m_power: 1, m_relay: 1, m_boltmaster: 1, m_boltstorm: 1, m_triple: 1, m_rune: 1, m_flow: 1, m_firebolt: 1, m_lance: 1, m_shield: 1, m_siphon: 1, m_heat: 1, m_kindle: 1, m_frostskin: 1, m_stone: 1, m_despair: 1 } }
+    sword: { name: "Меч",   kind: "weapon", icon: "w_sword", critEvery: 4, cards: { w_strike: 1, w_defend: 1, w_ram: 1, w_cleave: 1, w_swordshield: 1, w_warcry: 1, w_wall: 1, w_guard: 1, w_bash: 1, w_unbreak: 1, w_spikes: 1, w_stance: 1, w_temper: 1, w_comrades: 1, w_heavy: 1, w_feed: 1, w_dash: 1, w_flurry: 1, w_second: 1, w_taunt: 1, w_trance: 1, w_chop: 1, w_cleaver: 1, w_bulwark: 1, w_parry: 1, w_butcher: 1, w_forge: 1, w_brace: 1, w_crush: 1, w_shieldwall: 1, w_toughen: 1, w_rage: 1, w_kick: 1, w_shove: 1 } },
+    bow:   { name: "Лук",   kind: "weapon", icon: "w_bow",   critEvery: 3, cards: { a_shot: 1, a_defend: 1, a_heavy: 1, a_retreat: 1, a_cloak: 1, a_bounce: 1, a_aimed: 1, a_steady: 1, a_power: 1, a_cover: 1, a_longshot: 1, a_quick: 1, a_rico: 1, a_double: 1, a_hone: 1, a_cold: 1, a_pass: 1, a_barbed: 1, a_heart: 1, a_lob: 1, a_rain: 1, a_nimble: 1, a_smoke: 1, a_quiver: 1, a_string: 1, a_volley: 1, a_snare: 1, a_wire: 1, a_pit: 1, a_xbow: 1, a_trapper: 1, a_patience: 1, a_spotter: 1, a_smoketrap: 1, a_detonate: 1, a_marks: 1, a_hunter: 1, a_lie: 1, a_series: 1, a_finish: 1, a_draw: 1, a_light: 1, a_knock: 1 } },
+    staff: { name: "Посох", kind: "weapon", icon: "w_staff", critEvery: 4, cards: { m_bolt: 1, m_foresee: 1, m_frost: 1, m_arc: 1, m_focus: 1, m_spark: 1, m_barrier: 1, m_blast: 1, m_elements: 1, m_power: 1, m_relay: 1, m_boltmaster: 1, m_boltstorm: 1, m_triple: 1, m_rune: 1, m_flow: 1, m_firebolt: 1, m_lance: 1, m_shield: 1, m_siphon: 1, m_heat: 1, m_kindle: 1, m_frostskin: 1, m_stone: 1, m_despair: 1, m_will: 1, m_surge: 1, m_gust: 1 } }
   },
 
   // ---------- Герои ----------
@@ -703,7 +716,8 @@ window.GAME_CONFIG = {
     //   есть простые атаки и защита, а не одни скиллы; правки 06.12 (вечер): 2 атаки, 2 защиты, 1 любая
     //   06.12 (вечер), агент: слот 5 (любая) rare → uncommon — в нём у воина всегда была одна Несокрушимость, у лучника — Выстрел в сердце / Разряд;
     //   редкие карты — из элиты, ивентов и 5% наград. Средняя защита: у каждого героя теперь 2–3 средние защиты (см. cards.*.rarity)
-    shop: { picks: 2, rarities: ["common", "common", "uncommon", "uncommon", "uncommon"], kinds: ["attack", "block", "attack", "block", "any"], remove: true },
+    //   06.12 (ночь): слот 5 — buff (карта на Силу или Стойкость), чтобы вторая половина синергий приходила чаще
+    shop: { picks: 2, rarities: ["common", "common", "uncommon", "uncommon", "uncommon"], kinds: ["attack", "block", "attack", "block", "buff"], remove: true },
     // Wide Range 2.0 (js/minions.js): Вожак и миньоны — самый толстый враг боя Вожак, враги с базовым ХП ≤ ratio × его ХП — Миньоны.
     //   Вожак пал — миньоны сбегают (бой кончается досрочно). enabled: false — выключено
     //   special: true — хитрые враги (Шаман, Ведьма…) рядом с вожаком тоже миньоны; false — хитрые никогда не сбегают

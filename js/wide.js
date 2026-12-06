@@ -305,7 +305,7 @@ BP.Wide = (function () {
       case "missEnemy": if (primary && primary.alive) { primary.missAll = true; return `${primary.name} промахивается всеми ударами в этот ход`; } return "";
       case "barrier": to.barrier = (to.barrier || 0) + ef.amount; return `${to.name}: Барьер ${to.barrier}`;
       case "thorns": hero.thorns = (hero.thorns || 0) + ef.amount; return `${hero.name}: Шипы ${hero.thorns}`;
-      case "keepBlock": hero.keepBlock = true; return `${hero.name}: броня больше не сгорает`;
+      case "keepBlock": (ef.party ? alive : [hero]).forEach((h) => (h.keepBlock = true)); return ef.party ? "броня пати больше не сгорает" : `${hero.name}: броня больше не сгорает`; // 06.12 (ночь): party — у всей пати
       case "mergeStr": hero.mergeStr = (hero.mergeStr || 0) + ef.amount; return `${hero.name}: каждый мердж в его карту +${hero.mergeStr} Силы на ход`;
       case "aoeBonus": hero.aoeBonus = (hero.aoeBonus || 0) + ef.amount; return `${hero.name}: массовки +${hero.aoeBonus} урона`;
       case "critShift": Object.values(hero.crit || {}).forEach((c) => { c.every = Math.max(1, c.every - ef.amount); c.count = Math.min(c.count, c.every - 1); }); return `${hero.name}: крит на ${ef.amount} удар раньше до конца боя`;
@@ -364,7 +364,7 @@ BP.Wide = (function () {
       case "missEnemy": return "враг-цель промахивается всеми ударами в этот ход";
       case "barrier": return `Барьер ${e.amount}: блокирует ${e.amount === 1 ? "1 удар" : e.amount + " удара"} любого врага`;
       case "thorns": return `Шипы ${e.amount}: враг, ударивший героя, получает ${e.amount} урона`;
-      case "keepBlock": return "броня героя больше не сгорает в конце хода";
+      case "keepBlock": return e.party ? "броня всех героев больше не сгорает в конце хода" : "броня героя больше не сгорает в конце хода";
       case "mergeStr": return `каждый раз, когда в карту героя вмерджили, +${e.amount} Силы на ход`;
       case "aoeBonus": return `все массовки героя +${e.amount} урона`;
       case "critShift": return `счётчик крита героя −${e.amount} до конца боя`;

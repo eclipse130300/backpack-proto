@@ -21,7 +21,9 @@ BP.Nodes = (function () {
   function kindOk(state, id, kind) {
     const c = state.config.cards[id], ef = c.effects || [], dmg = ef.some((e) => e.type === "damage"), blk = ef.some((e) => /^block/.test(e.type));
     if (!kind || kind === "any") return true;
-    if (c.power || c.unplayable) return false;
+    if (c.unplayable) return false;
+    if (kind === "buff") return ef.some((e) => e.type === "str" || e.type === "tough"); // 06.12 (ночь): слот Силы/Стойкости
+    if (c.power) return false;
     return kind === "attack" ? dmg : blk && !dmg;
   }
   function rollCard(state, hid, rarity, except, kind) {

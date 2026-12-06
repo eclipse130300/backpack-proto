@@ -9,6 +9,7 @@
 //    crowd      — +n за каждого живого врага
 //    targeted   — +n, если на героя целится враг (Wide4.targeted)
 //    hurt       — +n, если у героя половина ХП или меньше
+//  cards.*.killFree — 0⚡, если в этот ход пати кого-то убила (Предвидение)
 //  cards.*.killCheap — стоит на 1⚡ меньше за каждого врага, убитого в этот ход (до 0); скидка — tmpDown, Wide2.partyTurnEnd вернёт
 window.BP = window.BP || {};
 
@@ -41,13 +42,15 @@ BP.Wide6 = (function () {
   // ---------- счётчики ----------
   function onKill(state) {
     const f = fs(state); f.kills6 = (f.kills6 || 0) + 1;
-    (state.heroes || []).forEach((h) => (h.hand || []).forEach((c) => cheap(c, 1)));
+    (state.heroes || []).forEach((h) => (h.hand || []).forEach((c) => { cheap(c, 1); if (c.killFree) free(c); }));
   }
   function cheap(c, n) {
     if (!c.killCheap || c.cost <= 0) return;
     const d = Math.min(c.cost, n); c.cost -= d; c.tmpDown = (c.tmpDown || 0) + d;
   }
-  function onDraw(state, hero, c) { if (c && c.killCheap) cheap(c, (state.turnStats || {}).kills || 0); }
+  function onDraw(state, hero, c) { if (c && c.killCheap) cheap(c, (state.turnStats || {}).kills || 0); if (c && c.killFree && ((state.turnStats || {}).kills || 0)) free(c); }
+  // killFree (06.12, ночь: Предвидение) — 0⚡, если в этот ход пати кого-то убила
+  function free(c) { if (c.cost > 0) { c.tmpDown = (c.tmpDown || 0) + c.cost; c.cost = 0; } }
   function afterHits(state, hero, card, hits) {
     const n = (hits || []).filter((h) => h.crit).length; if (!n) return;
     const f = fs(state); f.crits6 = f.crits6 || {}; f.crits6[hero.id] = (f.crits6[hero.id] || 0) + n;
@@ -78,12 +81,14 @@ BP.Wide6 = (function () {
     const out = [];
     if (card.bread) out.push(say(card));
     if (card.killCheap) out.push("−1⚡ за каждого врага, убитого в этот ход");
+    if (card.killFree) out.push("0⚡, если в этот ход кого-то убили");
     return out;
   }
   // Значки для CardFx.own: [icon, val, word, long, say]
   function parts(card) {
     const out = [];
     if (card.bread && WORD[card.bread.k]) { const s = say(card); out.push([ICON[card.bread.k], "+" + card.bread.n, s, s.charAt(0).toUpperCase() + s.slice(1) + ".", s]); }
+    if (card.killFree) out.push(["⚡", "0", "даром после убийства", "Стоит 0⚡, если в этот ход пати уже кого-то убила.", "0⚡, если в этот ход кого-то убили"]);
     if (card.killCheap) out.push(["⚡", "−1", "дешевле за убийства", "Стоит на 1⚡ меньше за каждого врага, убитого в этот ход (до 0).", "−1⚡ за каждое убийство в этот ход"]);
     return out;
   }
