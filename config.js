@@ -34,9 +34,9 @@ window.GAME_CONFIG = {
     bloodHeal: 4,
     weakFactor: 0.5,             // Слабость врага: его ближайшая атака ×0.5
     // 27.11: урон врагов растёт с ходами — бой нельзя тянуть. С хода from каждый ход +per к урону ударов (складывается):
-    //   с from = 6: ход 6 — +25%, ход 7 — +50%… per: 0 — выключено.
-    //   06.12: бои растянуты до ~6 ходов (чтобы билды успевали играть) — рост урона сдвинут с 4-го хода на 6-й.
-    enemyRamp: { from: 6, per: 0.25 },
+    //   ход 4 — +25%, ход 5 — +50%, ход 6 — +75%… Видно на враге значком «Ярость боя». per: 0 — выключено.
+    //   06.12: пробовали сдвинуть на 6-й ход (бои ×2.7 ХП) — Дмитрию не понравилось, вернули 4-й.
+    enemyRamp: { from: 4, per: 0.25 },
     // РЕШЕНО: мили (и герои, и враги) бьют только ОТКРЫТЫХ — тех, кого никто не прикрывает спереди.
     // РЕШЕНО (17.10): хексы смотрят на героев ровной стороной, задний враг стоит прямо за передним в своей колонке
     // и закрыт, только если клетка прямо перед ним занята. Соседние колонки сдвинуты на полхекса (0, 2, 4 ближе к героям).
@@ -214,6 +214,7 @@ window.GAME_CONFIG = {
     flat2hit:      { side: "in",                              do: { flat: 2, total: true }, text: "Мердж: максимум +2 урона", fixed: true, neg: true }, // 27.11: +2 на все удары вместе (2 удара — по +1)
     cost1_rico2:   { side: "both", cond: { cost: 1 },         do: { ricoDmg: 2 },           text: "Карта стоит 1 → +2 урона рикошета" },
     atk_rico1:     { side: "both", cond: { kind: "attack" },  do: { rico: 1 },              text: "Атака → +1 рикошет" },
+    rico_dmg4:     { side: "both",                            do: { ricoDmg: 4 },           text: "→ +4 урона рикошета" }, // 06.12: Рикошетная стрела — один эффект мерджа
     atk_sharpen:   { side: "both", cond: { kind: "attack" },  do: { sharpen: 1 },           text: "Атака → твой крит на 1 удар раньше до конца боя" }, // 05.12: билд «Крит» (свой пул карт лука)
     crit_move:     { side: "out",  cond: { critReady: true }, do: { critMove: true },       text: "Отдал при «Крит готов» → он переходит союзнику" },
     cost1_crit:    { side: "both", cond: { cost: 1 },         do: { crit: true },           text: "Карта стоит 1 → эта атака критует" },
@@ -303,7 +304,7 @@ window.GAME_CONFIG = {
     a_bounce:   { name: "Отскок",             cost: 1, icon: "knock",  target: "enemy", attack: "ranged", rarity: "common", build: ["trap"], mfx: ["draw1"], effects: [{ type: "damage", amount: 3 }, { type: "push" }] },
     a_aimed:    { name: "Прицельный выстрел", cost: 1, icon: "aim",    target: "enemy", attack: "ranged", rarity: "common", build: ["crit"], mfx: ["atk_dmg2"], fxPool: ["atk_sharpen"], effects: [{ type: "damage", amount: 6 }, { type: "mark" }] },
     a_quick:    { name: "Быстрый выстрел",    cost: 0, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "common", build: ["acc"], mfx: ["retain_both"], effects: [{ type: "damage", amount: 3 }, { type: "draw", amount: 1 }] }, // 27.11: копия на −1⚡ у карты за 0 бесполезна
-    a_rico:     { name: "Рикошетная стрела",  cost: 1, icon: "pierce", target: "enemy", attack: "ranged", ricochet: 1, rarity: "common", mfx: ["cost1_rico2", "atk_rico1"], effects: [{ type: "damage", amount: 4 }] },
+    a_rico:     { name: "Рикошетная стрела",  cost: 1, icon: "pierce", target: "enemy", attack: "ranged", ricochet: 1, rarity: "common", mfx: ["rico_dmg4"], effects: [{ type: "damage", amount: 4 }] },
     a_roll:     { name: "Перекат",            cost: 1, icon: "cover",  target: "self", rarity: "common", mfx: ["retain_both"], effects: [{ type: "block", amount: 7 }] },
     a_double:   { name: "Двойной выстрел",    cost: 1, icon: "arrows", target: "enemy", attack: "ranged", rarity: "common", build: ["crit"], mfx: ["flat2hit"], fxPool: ["atk_sharpen"], effects: [{ type: "damage", amount: 3, hits: 2 }] },
     a_hone:     { name: "Заточка стрел",      cost: 1, icon: "aim",    target: "none", power: true, rarity: "uncommon", build: ["crit"], effects: [{ type: "critShift", amount: 1 }] },
@@ -368,12 +369,11 @@ window.GAME_CONFIG = {
     // ===== Мусорные карты от врагов (правки 26.11): замешиваются в колоду героя, в награды не попадают =====
     // unplayable — сыграть нельзя | ethereal — если осталась в руке в конце хода, исчезает до конца боя
     // ===== 04.12, тест: Кровь (вместо старых Крови и Костей) — кровавый урон героя копится; каждые rules.bloodEvery (15) — герой лечится на rules.bloodHeal (4) =====
-    n_bloodpact:{ name: "Кровавый пакт",      cost: 2, icon: "purify",  target: "none", power: true, rarity: "uncommon", build: ["blood"], isNew: true, added: "04.12", effects: [{ type: "bloodAll" }] },
+    n_bloodpact:{ name: "Кровавый пакт",      cost: 2, icon: "purify",  target: "none", power: true, innate: true, rarity: "uncommon", build: ["blood"], isNew: true, added: "04.12", effects: [{ type: "bloodAll" }] }, // 06.12: Innate — раньше приходил слишком поздно
     n_bloodhand:{ name: "Кровавая ладонь",    cost: 1, icon: "purify",  target: "none", ex: true, rarity: "uncommon", build: ["blood"], isNew: true, added: "04.12", effects: [{ type: "bloodHand" }] },
     // 05.12: Кровь — билд одного героя: кто первым взял карту Крови (build "blood"), тот владелец (run.bloodOwner); другим карты Крови не предлагаются.
     //   bloodOnly — только владельцу
     n_surge:    { name: "Натиск",             cost: 1, icon: "unity",   target: "none", power: true, rarity: "uncommon", build: ["draw"], isNew: true, added: "05.12", effects: [{ type: "drawStr", amount: 2 }] }, // 05.12: вместо улучшения «Натиск» — билд Вытягивателя
-    n_bloodlet: { name: "Кровопускание",      cost: 1, icon: "purify",  target: "enemy", attack: "ranged", blood: true, bloodOnly: true, rarity: "uncommon", build: ["blood"], isNew: true, added: "05.12", effects: [{ type: "damage", amount: 5 }, { type: "bleed" }] },
     junk_daze:  { name: "Оглушение",          cost: 0, icon: "stun",    target: "none", unplayable: true, ethereal: true, noMerge: true, junk: true, rarity: "common", effects: [] },
     // правки 29.11: на бой (было на ход); смерджили с картой за 2+ → +2 на бой
   },
@@ -491,7 +491,7 @@ window.GAME_CONFIG = {
     },
     // Пул новых карт героя = карты его оружия + его доп. карты (heroes.*.cards) + extra ниже.
     // wide-range этап 2: общие карты (Залп, Жертва) — в пуле наград каждого героя
-    extraPool: { melee: ["n_prep", "n_giveall", "n_offer", "n_bloodpact", "n_bloodhand", "n_bloodlet", "n_surge"], mage: ["n_prep", "n_giveall", "n_offer", "n_bloodpact", "n_bloodhand", "n_bloodlet", "n_surge"], ranger: ["n_prep", "n_giveall", "n_offer", "n_bloodpact", "n_bloodhand", "n_bloodlet", "n_surge"] },
+    extraPool: { melee: ["n_prep", "n_giveall", "n_offer", "n_bloodpact", "n_bloodhand", "n_surge"], mage: ["n_prep", "n_giveall", "n_offer", "n_bloodpact", "n_bloodhand", "n_surge"], ranger: ["n_prep", "n_giveall", "n_offer", "n_bloodpact", "n_bloodhand", "n_surge"] },
     // 11.11: базовые карты стартовой колоды как «новая карта» не предлагаются (хлам). Копии (дубли) — можно, но см. dupeFrom.
     noReward: ["w_strike", "w_defend", "a_shot", "a_defend", "m_bolt", "m_defend"],
     dupeFrom: 4,              // дубли (копия карты из колоды) — только в наградах с 4-го боя забега (за первые 3 боя — нет)
@@ -608,14 +608,13 @@ window.GAME_CONFIG = {
     //   −10%, неудачный до −30%). Ходы: стычка ~4, бой ~5.5, элита ~7.5, босс ~9. Рост за этаж: ХП +5%, урон +4% (было 8% / 6%).
     // правки 26.11 (враги как в StS, несколько доноров, новые стартовые колоды): ХП ×1.55, урон 0.71 → 0.75 — бои длиннее
     //   (стычка ~4 хода, бой ~5.5, элита ~6), ХП/бой ~10%; Жрец ХП 80 → 66, призыв 1 гончей (босс тянулся 13 ходов).
-    // 06.12 (бои ~6 ходов вместо 4.3): ХП 1.7 → 2.7, урон 0.9 → 0.52, рост урона с 6-го хода, босс ХП ×0.85. Боты medium, 80 забегов:
-    //   ~64% побед, 5.8 хода за бой (стычка ~4.9, бой ~6.2, элита ~8, босс ~8.5), ХП/бой ~10%. См. tools/balance-log.md
-    enemyHp: 2.7,             // множитель ХП и брони всех врагов в забеге (29.11 (2): 1.55 → 1.7; 06.12: → 2.7)
+    // 06.12: попытка «бои ~6 ходов» (ХП ×2.7, урон ×0.52) откачена по плейтесту — Голем 411 ХП и 6 урона на 1-м ходу. ХП снова 1.7.
+    enemyHp: 1.7,             // множитель ХП и брони всех врагов в забеге (29.11 (2): 1.55 → 1.7)
     hpPerFloor: 0.05,         // + к ХП и броне врагов за каждый этаж
     // правки 27.11 (рост урона с ходами, спайки, меньше брони у героев): урон 0.75 → 0.72. Боты medium: 0.75 — ~62% побед (28 забегов,
     //   шумно: 50% / 83% / 33%), 0.71 — 83% (12), 0.67 — 100% (12). ХП/бой ~9–11%, ходов: стычка ~3.5, бой ~5, элита ~5.5–6, босс ~8.
     // правки 29.11 (плейтест до 8-го этажа: «ни одного опасного хода») — враги сильнее, см. tools/balance-log.md
-    enemyDmg: 0.52,           // множитель урона всех врагов в забеге (29.11: 0.72 → 0.85; 29.11 (2): → 0.9; 06.12: → 0.52 — бои длиннее)
+    enemyDmg: 1.1,            // множитель урона всех врагов в забеге (29.11: 0.72 → 0.85; 29.11 (2): → 0.9; 06.12 (2): → 1.1 — Дмитрий: враги бьют сильнее)
     dmgPerFloor: 0.04,        // + к урону врагов за каждый этаж
     // wide-range, правки 25.11: волн больше нет — бой = одна расстановка врагов на ~5–7 ходов, сразу награда.
     // first — из какого списка ниже брать расстановку. В расстановке максимум 1–2 хитрых врага (role: "special").
@@ -623,7 +622,7 @@ window.GAME_CONFIG = {
       w2:    { name: "Стычка",             waves: 1, first: "small" },
       w3:    { name: "Бой",                waves: 1, first: "first" },
       elite: { name: "Элита",              waves: 1, first: "elite" },
-      boss:  { name: "Босс: Падший жрец",  waves: 1, first: "boss", hp: 0.85 } // 06.12: hp / dmg — доп. множители ХП и урона врагов этого боя (босс тянулся 10+ ходов)
+      boss:  { name: "Босс: Падший жрец",  waves: 1, first: "boss" } // 06.12: можно hp / dmg — доп. множители ХП и урона врагов этого боя
     },
     // merge-7 (12.11): виды обычных боёв — разнообразие встреч. on — к каким боям, weight — вес, first — список расстановок ниже,
     // hp / dmg — доп. множители ХП и урона врагов этого вида, name — приписка к названию боя.
@@ -634,7 +633,7 @@ window.GAME_CONFIG = {
       swarm: { on: ["w2", "w3"], weight: 20, first: "swarm", hp: 0.8, name: "стая" }
     },
     // правки 29.11: толпа — раз в every боёв (случайно 3 или 4; элита и босс сдвигают её на следующий обычный бой)
-    //   обычный бой — толпа из 6–9 тупых врагов (бьют, защищаются, чередуют), чтобы массовки и Разряд были нужны.
+    //   обычный бой — толпа из 5–6 тупых врагов (06.12: было 6–9 — слишком тяжело, гончих и упырей меньше) (бьют, защищаются, чередуют), чтобы массовки и Разряд были нужны.
     //   hp / dmg — множители ХП и урона врагов толпы (их много — каждый слабее).
     crowd: { every: [3, 4], on: ["w2", "w3"], first: "crowd", hp: 0.6, dmg: 0.55, name: "толпа" },
     // Расстановки (одна на бой). Мили встают вперёд, дальники — за ними.
@@ -648,10 +647,10 @@ window.GAME_CONFIG = {
       swarm: [["hound", "hound", "hound", "hound", "hound"], ["hound", "hound", "hound", "hound", "archer"], ["hound", "hound", "hound", "archer", "archer"], ["fungus", "hound", "hound", "hound", "hound"]],
       elite: [["nob"], ["nob", "hound"], ["sleeper", "archer"], ["golem"], ["eye", "eye", "eye"], ["brute", "warden", "cultist"], ["brute", "ghoul", "hexer"]],
       boss:  [["priest", "ghoul", "archer"]],
-      // правки 29.11: толпы (meta.crowd) — почти одни тупые враги, 6–9 штук
-      crowd: [["hound", "hound", "hound", "hound", "ghoul", "ghoul", "archer"], ["hound", "hound", "hound", "hound", "hound", "archer", "archer", "ghoul"],
-              ["ghoul", "ghoul", "ghoul", "hound", "hound", "archer", "archer", "archer", "hound"], ["slime_s", "slime_s", "slime_s", "hound", "hound", "ghoul", "archer"],
-              ["hound", "hound", "hound", "ghoul", "ghoul", "archer", "shaman"], ["hound", "hound", "hound", "hound", "hound", "hound", "archer", "archer"]]
+      // правки 29.11: толпы (meta.crowd) — почти одни тупые враги; 06.12: максимум 6 врагов, гончих/упырей меньше
+      crowd: [["hound", "hound", "hound", "ghoul", "archer"], ["hound", "hound", "hound", "ghoul", "archer", "archer"],
+              ["ghoul", "ghoul", "hound", "hound", "archer", "archer"], ["slime_s", "slime_s", "slime_s", "hound", "ghoul", "archer"],
+              ["hound", "hound", "ghoul", "archer", "shaman"], ["hound", "hound", "hound", "hound", "archer", "archer"]]
     }
   }
 };
