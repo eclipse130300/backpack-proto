@@ -37,15 +37,19 @@ window.GAME_CONFIG = {
     // 27.11: урон врагов растёт с ходами — бой нельзя тянуть. С хода from каждый ход +per к урону ударов (складывается):
     //   ход 4 — +25%, ход 5 — +50%, ход 6 — +75%… Видно на враге значком «Ярость боя». per: 0 — выключено.
     //   06.12: пробовали сдвинуть на 6-й ход (бои ×2.7 ХП) — Дмитрию не понравилось, вернули 4-й.
-    enemyRamp: { from: 4, per: 0.25 },
+    //   06.12 (3): бои длиннее (×1.3 ХП) — рост с 5-го хода, иначе длинный бой = вайп
+    enemyRamp: { from: 5, per: 0.25 },
     // Wide Range 2.0 (06.12, js/minions.js): давление врагов
     // soloMult — удары по ОДНОМУ герою (без targets > 1) ×N: угроза по одной цели выше, одной картой защиты не закрыть
-    soloMult: 1.25,
+    //   06.12 (ревью «бои короткие»): 1.25 → 1.4 — при enemyDmg 0.8 удар по одному герою ×1.12 (было ×1.375), по нескольким ×0.8 (было ×1.1)
+    soloMult: 1.4,
     // escalate — с хода from КАЖДЫЙ враг после своего хода получает +str Силы (на весь бой, видно в статусах). str: 0 — выключено
-    escalate: { from: 2, str: 1 },
+    //   06.12 (3): from 2 → 3 (бои длиннее)
+    escalate: { from: 3, str: 1 },
     // lastStand — Ярость последнего: в бою из 2+ врагов остался один → с шансом chance (не каждый бой) он сразу +str Силы
     //   и ещё +perTurn Силы после каждого своего хода. Добивать «последнего безобидного» больше не скучно
-    lastStand: { chance: 0.35, str: 3, perTurn: 2 },
+    //   notLeader: true — Вожак (он и так опасен) в Ярость не впадает, бросок только за «мелкого» последнего
+    lastStand: { chance: 0.4, str: 3, perTurn: 2, notLeader: true },
     // РЕШЕНО: мили (и герои, и враги) бьют только ОТКРЫТЫХ — тех, кого никто не прикрывает спереди.
     // РЕШЕНО (17.10): хексы смотрят на героев ровной стороной, задний враг стоит прямо за передним в своей колонке
     // и закрыт, только если клетка прямо перед ним занята. Соседние колонки сдвинуты на полхекса (0, 2, 4 ближе к героям).
@@ -105,7 +109,9 @@ window.GAME_CONFIG = {
       // Wide Range 2.0 (06.12): simple — мердж без условий. Эффекты мерджа с условиями («Карта стоит 1 →», «Героя хотят атаковать →»…)
       //   заменены несколькими ключевыми словами (mergeSimple.remap ниже): Мощь, Щит, Сила, Крит, Барьер, Добор, Заряд…
       //   perTurn — сколько карт герой может отдать в мердж за ход (0 — без лимита). Лимит делает мердж решением, а не «всё в мердж»
-      simple: true, perTurn: 1 },
+      //   partyPerTurn — сколько мерджей за ход на всю пати (0 — без лимита): один мердж за ход — пати решает, кто кому отдаёт
+      //   tax — мердж дороже на N⚡ сверх стоимости отданной карты (простой мердж; «Лёгкая передача» и «На всю пати» — без него)
+      simple: true, perTurn: 1, partyPerTurn: 1, tax: 0 },
 
     // Debug (правки 29.11): enemyCycle — в подсказке врага список всех его действий по кругу (в финальной игре не будет,
     //   как в Slay the Spire видно только текущее намерение). Выключить — в «Настройках», группа Debug.
@@ -211,11 +217,14 @@ window.GAME_CONFIG = {
   // fixed: true — ограничение, стоит на карте всегда. pool: true — может выпасть наградой любой карте; w — веса по стоимости [0, 1, 2, 3+].
   mergeFx: {
     // Wide Range 2.0 (06.12): ключевые слова простого мерджа (tests.merge.simple) — без условий, одно слово = одно действие
-    k_power:   { side: "both", do: { dmg: 3 },               text: "Мощь: +3 урона", pool: true, w: [1, 1, 1, 1] },
-    k_guard:   { side: "both", do: { block: 4 },             text: "Щит: +4 брони", pool: true, w: [1, 1, 1, 1] },
+    //   scale — к числу прибавляется статус героя-владельца плашки на момент мерджа: "str" — его Сила, "tough" — его Стойкость
+    k_power:   { side: "both", do: { dmg: 2 }, scale: "str",   text: "Мощь: +2 урона + твоя Сила", pool: true, w: [1, 1, 1, 1] },
+    k_guard:   { side: "both", do: { block: 3 }, scale: "tough", text: "Щит: +3 брони + твоя Стойкость", pool: true, w: [1, 1, 1, 1] },
     k_str:     { side: "both", do: { str: 1, dur: "fight" }, text: "Сила: +1 Силы на бой", pool: true, w: [1, 1, 1, 1] },
     k_crit:    { side: "both", do: { crit: true },           text: "Крит: эта атака критует" },
-    k_barrier: { side: "both", do: { barrier: 1 },           text: "Барьер: +1 Барьер" },
+    k_barrier: { side: "both", do: { barrier: 1 },           text: "Барьер: +1 Барьер", pool: true, w: [0, 1, 1, 1] },
+    k_draw:    { side: "both", do: { draw: 1 },              text: "Добор: возьми 1 карту", pool: true, w: [1, 1, 2, 3] },
+    k_energy:  { side: "both", do: { energy: 1 },            text: "Заряд: +1 энергии", pool: true, w: [0, 1, 2, 3] },
     atk_dmg2:      { side: "both", cond: { kind: "attack" },  do: { dmg: 2 },               text: "Атака → +2 урона" },
     draw1:         { side: "both",                            do: { draw: 1 },              text: "→ Возьми карту", pool: true, w: [1, 1, 2, 4] },
     cheaper:       { side: "both",                            do: { cheaper: 1 },           text: "→ Карта стоит на 1 меньше", pool: true, w: [0, 1, 3, 3] }, // 04.12: на карты за 1 реже // 29.11 (2): чаще — маг с дешёвыми стрелами
@@ -254,11 +263,15 @@ window.GAME_CONFIG = {
     dbl_block:     { side: "both",                            do: { dbl: "block" },         text: "→ Броня второй карты ×2", pool: true, w: [1, 1, 2, 2] }
   },
 
-  // Wide Range 2.0 (06.12): простой мердж — какой эффект с условием чем заменяется (null — убрать). Работает при tests.merge.simple
+  // Wide Range 2.0 (06.12): простой мердж — какой старый эффект чем заменяется (null — убрать). Работает при tests.merge.simple.
+  //   Остаётся 7 ключевых слов (k_*): Мощь, Щит, Сила, Крит, Барьер, Добор, Заряд. Старые эффекты из remap наградой не выпадают.
+  //   Ограничения массовок/мультиударов (aoe_tax, flat2hit, flat4) — не ключевые слова, а правило карты, они остаются.
   mergeSimple: {
-    remap: { atk_dmg2: "k_power", hit_dmg3: "k_power", cost1_rico2: "rico_dmg4", atk_rico1: "rico_dmg4", def_block3: "k_guard", cost1_block3: "k_guard",
-      hit_block2: "k_guard", other_str1: "k_str", hit_str1: "k_str", atk_sharpen: "k_crit", crit_move: "k_crit", cost1_crit: "k_crit",
-      cost2_barrier: "k_barrier", other_draw1: "draw1", block10_tempo: "energy1", merge_tax: null }
+    remap: { atk_dmg2: "k_power", hit_dmg3: "k_power", cost1_rico2: "k_power", atk_rico1: "k_power", rico_dmg4: "k_power", dbl_dmg: "k_power",
+      def_block3: "k_guard", cost1_block3: "k_guard", hit_block2: "k_guard", dbl_block: "k_guard",
+      other_str1: "k_str", hit_str1: "k_str", atk_sharpen: "k_crit", crit_move: "k_crit", cost1_crit: "k_crit", low_dbl: "k_crit",
+      cost2_barrier: "k_barrier", draw1: "k_draw", other_draw1: "k_draw", retain_both: "k_draw", copy_out: "k_draw",
+      energy1: "k_energy", cheaper: "k_energy", block10_tempo: "k_energy", merge_tax: null }
   },
 
   // ---------- Карты ----------
@@ -623,16 +636,22 @@ window.GAME_CONFIG = {
     //   campFloors — весь этаж костры (последний перед боссом); остальное по весам weights (как в StS: бой ~45%, ивент ~22%,
     //   элита ~16%, костёр ~12%, магазин ~5%). Элита с eliteFrom, костёр с campFrom. Кузниц и мердж-кузниц больше нет.
     //   layout "old" — прежняя карта (floors 13, campFloor 7, forges 2, mforges 3, weights w2/w3/elite).
-    map: { layout: "sts", floors: 14, width: 3, firstFights: 2, eliteFrom: 5, campFrom: 4, shopFloors: [6, 11], campFloors: [14],
-      weights: { w2: 24, w3: 21, event: 22, elite: 16, camp: 12, shop: 5 },
+    //   06.12 (ревью «колода не успевает собраться»): магазины только на shopFloors (ровно 2 за забег, shop: 0 в весах),
+    //   бои 46 / ивенты 22 / элита 16 / костёр 14 — путь дошедшего до босса ≈ как акт 1 StS: ~7 боёв + босс, 3–4 ивента, 2 магазина, 2–3 костра
+    //   15 этажей, как в акте 1 StS (было 14): +1 узел ≈ +0.5 боя на путь
+    map: { layout: "sts", floors: 15, width: 3, firstFights: 2, eliteFrom: 5, campFrom: 4, shopFloors: [6, 11], campFloors: [15],
+      weights: { w2: 24, w3: 22, event: 22, elite: 16, camp: 14, shop: 0 },
       campFloor: 7, forges: 2, mforges: 3 },
     // Wide Range 2.0: костёр — каждый герой выбирает: Отдых (лечит campHeal) или Ковка (Усилить карту на выбор), как в StS. false — просто лечит всех
     campChoice: true,
     // Wide Range 2.0: магазин героя (пока бесплатный): у каждого героя свои карты его класса по редкостям rarities, взять до picks
-    shop: { picks: 2, rarities: ["common", "common", "uncommon", "uncommon", "rare"] },
-    // Wide Range 2.0 (js/minions.js): Вожак и миньоны — самый толстый враг боя Вожак, не-хитрые враги с базовым ХП ≤ ratio × его ХП — Миньоны.
+    //   06.12: remove — услуга «Сжечь карту» (удалить одну карту колоды, как у торговца в StS), бесплатно и вне лимита picks
+    shop: { picks: 2, rarities: ["common", "common", "uncommon", "uncommon", "rare"], remove: true },
+    // Wide Range 2.0 (js/minions.js): Вожак и миньоны — самый толстый враг боя Вожак, враги с базовым ХП ≤ ratio × его ХП — Миньоны.
     //   Вожак пал — миньоны сбегают (бой кончается досрочно). enabled: false — выключено
-    minions: { enabled: true, ratio: 0.6 },
+    //   special: true — хитрые враги (Шаман, Ведьма…) рядом с вожаком тоже миньоны; false — хитрые никогда не сбегают
+    //   leaderHp — ХП (и броня) вожака ×N: бой кончается на нём (свита сбегает), поэтому он толще. Сведение 06.12: 1.4 — бои ~4.6–5 ходов, medium ~50%
+    minions: { enabled: true, ratio: 0.8, special: true, leaderHp: 1.4 },
     // Wide Range 2.0: ивенты ❓ (js/nodes.js). Каждый герой выбирает вариант сам за себя (или уходит).
     //   eff: hp (±ХП, не ниже 1) | heal (доля макс. ХП) | maxHp | card (редкость новой карты, видна заранее) | up (Усилить на выбор) |
     //   upRandom N | remove (удалить на выбор) | dupe (копия на выбор) | transform (заменить на случайную, редкость) | curse (мусорная карта) |
@@ -656,8 +675,28 @@ window.GAME_CONFIG = {
         options: [{ label: "⚔ Тренировка", text: "Сила навсегда +1, −7 ХП", eff: { str: 1, hp: -7 }, needHp: 12 }, { label: "🛡 Стойка", text: "Стойкость навсегда +1, −7 ХП", eff: { tough: 1, hp: -7 }, needHp: 12 }, { label: "Уйти", text: "ничего", eff: {} }] },
       shrine:  { name: "Святилище", text: "Тихое место. Здесь легко отпустить лишнее.",
         options: [{ label: "🙏 Очищение", text: "удалить карту на выбор", eff: { remove: true } }, { label: "✨ Благословение", text: "Усилить 2 случайные карты", eff: { upRandom: 2 } }] },
+      // 06.12: ставка выше (−4 → −9 ХП), иначе «Сыграть» всегда лучше «Уйти»
       gamble:  { name: "Кости судьбы", text: "Старик предлагает сыграть. Ставка — твоя кровь.",
-        options: [{ label: "🎲 Сыграть", text: "−4 ХП, Усилить 3 случайные карты", eff: { hp: -4, upRandom: 3 }, needHp: 8 }, { label: "Уйти", text: "ничего", eff: {} }] }
+        options: [{ label: "🎲 Сыграть", text: "−9 ХП, Усилить 3 случайные карты", eff: { hp: -9, upRandom: 3 }, needHp: 12 }, { label: "Уйти", text: "ничего", eff: {} }] },
+      // 06.12 (ревью «колода не успевает собраться»): ещё 6 ивентов — больше удалений/замен/усилений, у каждого варианта своя цена
+      well:    { name: "Высохший колодец", text: "Внизу что-то блестит. Верёвка гнилая, стены скользкие.",
+        options: [{ label: "🪢 Спуститься", text: "−8 ХП, средняя карта, Усилить 1 случайную", eff: { hp: -8, card: "uncommon", upRandom: 1 }, needHp: 12 },
+          { label: "🪙 Бросить монету", text: "заменить карту на случайную обычную", eff: { transform: "common" } }, { label: "Уйти", text: "ничего", eff: {} }] },
+      ghosts:  { name: "Шёпот мертвецов", text: "Тени павших воинов предлагают своё ремесло. Взамен они возьмут часть жизни.",
+        options: [{ label: "👻 Принять дар", text: "−10 макс. ХП, Сила +1 и Стойкость +1 навсегда", eff: { maxHp: -10, str: 1, tough: 1 } },
+          { label: "Отказаться", text: "ничего", eff: {} }] },
+      wanderer:{ name: "Раненый странник", text: "У дороги умирает наёмник. Его клинок ещё хорош.",
+        options: [{ label: "🩹 Перевязать", text: "−6 ХП, он отдаст редкую карту", eff: { hp: -6, card: "rare" }, needHp: 10 },
+          { label: "🗡 Обыскать", text: "средняя карта + «Сомнение» в колоду", eff: { card: "uncommon", curse: "junk_curse" } }, { label: "Пройти мимо", text: "ничего", eff: {} }] },
+      plague:  { name: "Чумной лекарь", text: "Маска с клювом, ланцет наготове. «Гниль надо вырезать, пока не поздно».",
+        options: [{ label: "🔪 Отсечь гниль", text: "−4 макс. ХП, удалить карту на выбор", eff: { maxHp: -4, remove: true } },
+          { label: "⚗ Микстура", text: "вылечить 30% макс. ХП, «Сомнение» в колоду", eff: { heal: 0.3, curse: "junk_curse" } }, { label: "Уйти", text: "ничего", eff: {} }] },
+      idol:    { name: "Оскалившийся идол", text: "Чёрный камень тёплый на ощупь. Он хочет, чтобы его забрали.",
+        options: [{ label: "🗿 Забрать", text: "Усилить 2 случайные карты, −6 макс. ХП", eff: { upRandom: 2, maxHp: -6 } },
+          { label: "🙇 Поклониться", text: "Усилить карту на выбор, −5 ХП", eff: { up: true, hp: -5 }, needHp: 8 }, { label: "Уйти", text: "ничего", eff: {} }] },
+      circle:  { name: "Ритуальный круг", text: "Руны на земле светятся тускло-красным. Круг ждёт жертву.",
+        options: [{ label: "🔴 Встать в круг", text: "−10 ХП, заменить карту на случайную редкую", eff: { hp: -10, transform: "rare" }, needHp: 14 },
+          { label: "🧹 Стереть руну", text: "удалить карту на выбор", eff: { remove: true } }, { label: "Уйти", text: "ничего", eff: {} }] }
     },
 
     // ---------- Бои (до 25.11 — по волнам) ----------
@@ -680,15 +719,16 @@ window.GAME_CONFIG = {
     // правки 27.11 (рост урона с ходами, спайки, меньше брони у героев): урон 0.75 → 0.72. Боты medium: 0.75 — ~62% побед (28 забегов,
     //   шумно: 50% / 83% / 33%), 0.71 — 83% (12), 0.67 — 100% (12). ХП/бой ~9–11%, ходов: стычка ~3.5, бой ~5, элита ~5.5–6, босс ~8.
     // правки 29.11 (плейтест до 8-го этажа: «ни одного опасного хода») — враги сильнее, см. tools/balance-log.md
-    enemyDmg: 1.1,            // множитель урона всех врагов в забеге (29.11: 0.72 → 0.85; 29.11 (2): → 0.9; 06.12 (2): → 1.1 — Дмитрий: враги бьют сильнее)
+    enemyDmg: 0.8,            // множитель урона всех врагов в забеге (29.11: 0.72 → 0.85; 29.11 (2): → 0.9; 06.12 (2): → 1.1 — Дмитрий: враги бьют сильнее; 06.12 (3): → 0.8 (бои ×1.3 ХП длиннее), soloMult 1.4 — по одному герою бьют чуть слабее, по нескольким заметно слабее; давление — escalate/enemyRamp)
     dmgPerFloor: 0.04,        // + к урону врагов за каждый этаж
     // wide-range, правки 25.11: волн больше нет — бой = одна расстановка врагов на ~5–7 ходов, сразу награда.
     // first — из какого списка ниже брать расстановку. В расстановке максимум 1–2 хитрых врага (role: "special").
     fights: {
-      w2:    { name: "Стычка",             waves: 1, first: "small" },
-      w3:    { name: "Бой",                waves: 1, first: "first" },
-      elite: { name: "Элита",              waves: 1, first: "elite" },
-      boss:  { name: "Босс: Падший жрец",  waves: 1, first: "boss" } // 06.12: можно hp / dmg — доп. множители ХП и урона врагов этого боя
+      // 06.12 (3, бои длиннее: цель стычка ~5, бой ~6, элита ~7, босс ~8–9 ходов): hp — доп. множитель ХП, не больше ×1.3
+      w2:    { name: "Стычка",             waves: 1, first: "small", hp: 1.3 },
+      w3:    { name: "Бой",                waves: 1, first: "first", hp: 1.3 },
+      elite: { name: "Элита",              waves: 1, first: "elite", hp: 1.15 },
+      boss:  { name: "Босс: Падший жрец",  waves: 1, first: "boss", hp: 1.15 } // 06.12: можно hp / dmg — доп. множители ХП и урона врагов этого боя
     },
     // merge-7 (12.11): виды обычных боёв — разнообразие встреч. on — к каким боям, weight — вес, first — список расстановок ниже,
     // hp / dmg — доп. множители ХП и урона врагов этого вида, name — приписка к названию боя.
@@ -706,11 +746,13 @@ window.GAME_CONFIG = {
     // правки 26.11: хитрые враги с первых боёв; бывают бои с одним сильным врагом (Слизень, Голем, Гнолл), с «сильный + миньоны»,
     //   с 2–3 средними; хитрых в расстановке 1–2 (кроме «Трёх Очей» — они одинаковые и ходят по очереди).
     waves: {
-      small: [["cultist", "ghoul"], ["beetle", "beetle", "hound"], ["fungus", "hound", "hound"], ["slime"], ["spiker", "archer"], ["ghoul", "hound", "shaman"]],
+      // 06.12 (вожак и миньоны): большинство боёв — «вожак + подручные» как в StS (👑 убил — остальные сбегают);
+      //   без вожака оставлены для разнообразия: Культист+Упырь, Колючник+лучник, Слизень, Упырь×2+Ведьма, Око+Упырь×2, стаи гончих, Слизни.
+      small: [["cultist", "ghoul"], ["ghoul", "beetle"], ["cultist", "hound", "hound"], ["slime"], ["spiker", "archer"], ["ghoul", "hound", "shaman"]],
       first: [["ghoul", "hound", "archer", "cultist"], ["ghoul", "ghoul", "hexer"], ["warden", "ghoul", "archer", "hound"], ["slime", "archer"],
               ["beetle", "ghoul", "fungus"], ["spiker", "ghoul", "shaman"], ["hound", "hound", "ghoul", "hexer"], ["eye", "ghoul", "ghoul"], ["brute", "archer"]],
       thick: [["brute", "ghoul"], ["brute", "shaman"], ["brute", "hound", "hound"], ["slime", "slime"]],
-      swarm: [["hound", "hound", "hound", "hound", "hound"], ["hound", "hound", "hound", "hound", "archer"], ["hound", "hound", "hound", "archer", "archer"], ["fungus", "hound", "hound", "hound", "hound"]],
+      swarm: [["hound", "hound", "hound", "hound", "hound"], ["ghoul", "hound", "hound", "hound", "archer"], ["hound", "hound", "hound", "archer", "archer"], ["cultist", "hound", "hound", "hound", "hound"]],
       elite: [["nob"], ["nob", "hound"], ["sleeper", "archer"], ["golem"], ["eye", "eye", "eye"], ["brute", "warden", "cultist"], ["brute", "ghoul", "hexer"]],
       boss:  [["priest", "ghoul", "archer"]],
       // правки 29.11: толпы (meta.crowd) — почти одни тупые враги; 06.12: максимум 6 врагов, гончих/упырей меньше

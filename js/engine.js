@@ -412,6 +412,7 @@ BP.Engine = (function () {
     if (ally.id === hero.id) return "Мердж — только в карту союзника";
     if (!ally.alive) return "Союзник пал";
     if (m.perTurn && (state.turnStats.merges[hero.id] || 0) >= m.perTurn) return `Мердж — не больше ${m.perTurn} за ход у героя`; // Wide Range 2.0
+    if (m.partyPerTurn && (state.turnStats.mergesTotal || 0) >= m.partyPerTurn) return `Мердж — не больше ${m.partyPerTurn} за ход на всю пати`;
     const cost = C().mergeCost(state, hero, card, allyCard); // + налог массовки (29.11 (2))
     if (!canPay(state, hero, cost)) return `Мердж стоит ${cost} энергии — не хватает`;
     const before = clone(allyCard);

@@ -3,7 +3,8 @@
 // Каждый герой выбирает сам за себя (как награду). Вариант: { label, text, eff, need?, card? }.
 //   need — после клика нужно выбрать карту своей колоды: "up" (Усилить) | "remove" (удалить) | "dupe" (копия) | "transform" (заменить случайной).
 // Действие игрока — engine.applyAction { a: "nodePick", hero, idx, card? } (idx −1 — уйти / закончить).
-// Магазин (meta.shop): у каждого героя свои карты его класса, бесплатно, взять до meta.shop.picks.
+// Магазин (meta.shop): у каждого героя свои карты его класса, бесплатно, взять до meta.shop.picks; 06.12: услуга «Сжечь карту»
+//   (meta.shop.remove, вариант service: true — вне лимита picks).
 // Ивенты — config.meta.events. Эффекты варианта (eff): hp (±ХП, не ниже 1), heal (доля макс. ХП), maxHp, card (редкость случайной
 //   новой карты — видна заранее), up (Усилить на выбор), upRandom N, remove, dupe, transform, curse (id мусорной карты в колоду),
 //   str / tough (Сила / Стойкость навсегда, h.perm). needHp — вариант доступен, только если ХП больше N.
@@ -59,6 +60,9 @@ BP.Nodes = (function () {
         const c = rollCard(state, h.id, r, taken); if (!c) return; taken.push(c);
         out.push({ label: "Новая карта", text: cardName(state, c), card: c, rarity: BP.Meta.rarityOf(state, c), eff: { cardId: c } });
       });
+      // 06.12: услуга «Сжечь карту» (как удаление карты у торговца в StS) — не входит в лимит picks
+      if (sh.remove) out.push({ label: "🔥 Сжечь карту", text: "удалить карту из колоды (не входит в лимит)", eff: { remove: true }, need: "remove", service: true,
+        off: (state.run.decks[h.id] || []).length > (m.minDeck || 0) ? undefined : `в колоде не меньше ${m.minDeck} карт` });
       return out;
     }
     const ev = m.events[node.event];
@@ -82,6 +86,9 @@ BP.Nodes = (function () {
     return true;
   }
   const maxPicks = (state, node) => (node.kind === "shop" ? (M(state).shop || {}).picks || 2 : 1);
+  // Сколько взято «по лимиту» (услуги магазина не считаются) и всё ли уже взято
+  const used = (node, hid) => (node.picks[hid] || []).filter((i) => !((node.offers[hid] || [])[i] || {}).service).length;
+  const allUsed = (state, node, hid) => used(node, hid) >= maxPicks(state, node) && (node.offers[hid] || []).every((o, i) => !o.service || o.off || (node.picks[hid] || []).includes(i));
 
   // ---------- Выбор героя ----------
   function pick(state, h, idx, cardUid) {
@@ -94,6 +101,7 @@ BP.Nodes = (function () {
     if (!o) return "Нет такого варианта";
     if (o.off) return "Недоступно: " + o.off;
     if (picks.includes(idx)) return "Уже взято";
+    if (!o.service && used(node, h.id) >= maxPicks(state, node)) return "Больше брать нельзя";
     let c = null;
     if (o.need) {
       c = (h.runCards || []).find((x) => x.spec === cardUid);
@@ -102,7 +110,7 @@ BP.Nodes = (function () {
     const txt = apply(state, h, o.eff || {}, c);
     picks.push(idx); (node.texts || (node.texts = {}))[h.id] = ((node.texts || {})[h.id] || []).concat(txt);
     BP.Engine.log(state, h.name, `${node.kind === "shop" ? "магазин" : node.kind === "camp" ? "костёр" : "ивент"}: ${txt}`);
-    if (picks.length >= maxPicks(state, node)) node.done[h.id] = doneText(state, node, h);
+    if (allUsed(state, node, h.id)) node.done[h.id] = doneText(state, node, h);
     BP.Meta.refreshView(state);
     return null;
   }
@@ -139,6 +147,17 @@ BP.Nodes = (function () {
     sp.weapon = (hc.weapons || []).find((w) => state.config.weapons[w] && state.config.weapons[w].cards[sp.id]) || null;
   }
 
+  // Бот: грубая ценность варианта ивента
+  function botScore(state, h, o) {
+    const e = o.eff || {}, low = h.hp < h.maxHp * 0.5, R = { common: 1, uncommon: 2, rare: 3 };
+    let v = 0;
+    if (e.card) v += R[e.card] || 1;
+    if (e.up) v += 2; if (e.upRandom) v += e.upRandom; if (e.remove) v += 2.5; if (e.dupe) v += 1; if (e.transform) v += e.transform === "rare" ? 2.5 : 1.5;
+    if (e.heal) v += e.heal * (low ? 10 : 3); if (e.maxHp) v += e.maxHp * 0.25; if (e.str) v += 3 * e.str; if (e.tough) v += 2.5 * e.tough;
+    if (e.hp < 0) v += e.hp * (low ? 0.4 : 0.15); if (e.curse) v -= 2;
+    return v;
+  }
+
   const isDone = (state, h) => !!(state.node && state.node.done[h.id]);
 
   // ---------- Бот ----------
@@ -149,15 +168,21 @@ BP.Nodes = (function () {
       while (!node.done[h.id] && guard++ < 6) {
         const offers = node.offers[h.id] || [], picks = node.picks[h.id] || [];
         let idx = -1;
+        const free = offers.map((o, i) => i).filter((i) => !picks.includes(i) && !offers[i].off);
         if (node.kind === "camp") idx = h.hp < h.maxHp * 0.6 ? 0 : 1;
-        else if (node.kind === "shop") { const free = offers.map((o, i) => i).filter((i) => !picks.includes(i)); idx = free.length ? rand(free) : -1; }
-        else {
-          const ok = offers.map((o, i) => i).filter((i) => !offers[i].off && !(h.hp < h.maxHp * 0.45 && (offers[i].eff || {}).hp < 0));
-          idx = ok.length && Math.random() < 0.85 ? rand(ok) : -1;
+        else if (node.kind === "shop") { // 06.12: сначала сжечь базовую карту, потом карты — редкие, средние (среди равных — наугад)
+          const R = { rare: 2, uncommon: 1 }, svc = (h.runCards || []).some((c) => (c.junk || (M(state).start[h.id] || {})[c.id] >= 2) && cardOk(state, h, c, "remove")) ? free.find((i) => offers[i].service) : undefined, cards = shuffle(free.filter((i) => !offers[i].service));
+          cards.sort((a, b) => (R[offers[b].rarity] || 0) - (R[offers[a].rarity] || 0));
+          idx = svc !== undefined ? svc : used(node, h.id) < maxPicks(state, node) && cards.length ? cards[0] : -1;
+        } else { // ивент: оценка варианта (как средний игрок — иногда наугад)
+          const ok = free.filter((i) => !(h.hp < h.maxHp * 0.45 && (offers[i].eff || {}).hp < 0));
+          ok.sort((a, b) => botScore(state, h, offers[b]) - botScore(state, h, offers[a]));
+          idx = !ok.length ? -1 : Math.random() < 0.25 ? rand(ok) : ok[0];
+          if (idx >= 0 && botScore(state, h, offers[idx]) <= 0 && Math.random() < 0.7) idx = -1;
         }
         const o = offers[idx];
         let card;
-        if (o && o.need) { const l = (h.runCards || []).filter((c) => cardOk(state, h, c, o.need)); const basic = l.filter((c) => c.junk || ((M(state).start[h.id] || {})[c.id] >= 2)); card = o.need === "remove" || o.need === "transform" ? (basic[0] || l[0] || {}).spec : (rand(l) || {}).spec; if (!card) idx = -1; }
+        if (o && o.need) { const l = (h.runCards || []).filter((c) => cardOk(state, h, c, o.need)); const basic = l.filter((c) => c.junk || ((M(state).start[h.id] || {})[c.id] >= 2)); card = o.need === "remove" || o.need === "transform" ? (rand(basic) || (o.service ? null : l[0]) || {}).spec : (rand(l) || {}).spec; if (!card) idx = -1; }
         if (act(state, { a: "nodePick", hero: h.id, idx, card })) act(state, { a: "nodePick", hero: h.id, idx: -1 });
       }
     });

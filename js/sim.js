@@ -201,7 +201,7 @@ BP.Sim = (function () {
       const withM = bestPlay(after, a2, d2), without = bestPlay(s, a, d);
       // эффекты мерджа «сразу» (добор, энергия) видны по руке и энергии пати после мерджа
       const handN = (st) => st.heroes.reduce((x, h) => x + (h.alive ? h.hand.length : 0), 0), enN = (st) => st.heroes.reduce((x, h) => x + (h.alive ? h.energy : 0), 0);
-      const extra = (handN(after) - handN(s) + 1) * WS.hand + (enN(after) - enN(s) + cost) * 3;
+      const extra = (handN(after) - handN(s) + 1) * WS.hand + (enN(after) - enN(s) + Math.min(cost, card.cost)) * 3; // налог мерджа (сверх стоимости карты) — настоящая цена
       const now = (withM !== null && without !== null ? withM - without : evaluate(after) - base) + extra;
       // отданная карта уходит чистой: её собственные усиления теряются
       const lost = card.giftBase ? cardValue(s, hero, card) - cardValue(s, hero, BP.Gifts.stripped(card)) : 0;
@@ -309,8 +309,12 @@ BP.Sim = (function () {
   function botNode(s, opts) {
     const hp = s.heroes.reduce((a, h) => a + (h.alive ? h.hp : 0), 0) / s.heroes.reduce((a, h) => a + h.maxHp, 0);
     const by = (t) => opts.filter((id) => BP.RunMap.node(s, id).type === t);
-    const pref = hp < 0.5 ? ["mforge", "camp", "shop", "treasure", "event", "w2", "forge", "w3", "elite"] : hp > 0.75 ? ["mforge", "treasure", "shop", "elite", "event", "w3", "forge", "w2", "camp"] : ["mforge", "treasure", "shop", "event", "w2", "forge", "w3", "camp", "elite"];
-    for (const t of pref) { const l = by(t); if (l.length && (t !== "forge" || Math.random() < 0.6)) return rand(l); }
+    // 06.12: как игрок в StS — магазин и ивенты охотно, элита при хорошем ХП (до 2 за забег), костёр при плохом
+    const elites = s.run.elites || 0, wantElite = hp > 0.7 && elites < 2;
+    const pref = hp < 0.5 ? ["mforge", "camp", "shop", "treasure", "event", "w2", "forge", "w3", "elite"]
+      : wantElite ? ["mforge", "treasure", "shop", "elite", "event", "w3", "forge", "w2", "camp"]
+      : ["mforge", "treasure", "shop", "event", "w2", "forge", "w3", hp < 0.65 ? "camp" : "elite", hp < 0.65 ? "elite" : "camp"];
+    for (const t of pref) { const l = by(t); if (l.length && (t !== "forge" || Math.random() < 0.6)) { if (t === "elite") s.run.elites = elites + 1; return rand(l); } }
     return rand(opts);
   }
   // Награда: случайный вариант (как средний игрок). Кузница: колода больше 7 — удалить базовую карту, иначе усилить

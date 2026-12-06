@@ -17,9 +17,12 @@ BP.Minions = (function () {
     const mc = (state.config.meta || {}).minions;
     if (!mc || !mc.enabled || state.enemies.length < 2) return;
     const list = state.enemies.slice().sort((a, b) => base(state, b) - base(state, a)), lead = list[0];
-    const mins = list.slice(1).filter((e) => (state.config.enemies[e.type] || {}).role !== "special" && base(state, e) <= base(state, lead) * (mc.ratio || 0.6));
+    // special: true — хитрые враги тоже могут быть миньонами (как Шаман/Ведьма у вожака в StS)
+    const mins = list.slice(1).filter((e) => (mc.special || (state.config.enemies[e.type] || {}).role !== "special") && base(state, e) <= base(state, lead) * (mc.ratio || 0.6));
     if (!mins.length || base(state, list[1]) === base(state, lead)) return;
     lead.leader = true;
+    const k = mc.leaderHp || 1; // вожак толще: бой кончается на нём, а не на добивании свиты
+    if (k !== 1) { lead.hp = lead.maxHp = Math.round(lead.maxHp * k); lead.armor = lead.maxArmor = Math.round((lead.armor || 0) * k); }
     mins.forEach((e) => (e.minion = lead.uid));
   }
 
@@ -40,8 +43,9 @@ BP.Minions = (function () {
     const ls = state.lastStand, r = state.config.rules.lastStand, left = alive(state);
     if (!ls || ls.rolled || !r || !r.chance || ls.start < 2 || left.length !== 1) return;
     ls.rolled = true;
-    if (!(Math.random() < r.chance)) return;
     const e = left[0];
+    if (e.leader && r.notLeader) return; // вожак и так опасен — Ярость только «мелкому» последнему
+    if (!(Math.random() < r.chance)) return;
     e.str = (e.str || 0) + (r.str || 0); e.rage = r.perTurn || 0;
     BP.Engine.fxPublic(state, { k: "foe", uid: e.uid, text: "ЯРОСТЬ!" });
     BP.Engine.log(state, e.name, `остался один и впадает в Ярость: Сила +${r.str || 0}${e.rage ? `, +${e.rage} после каждого своего хода` : ""}`);

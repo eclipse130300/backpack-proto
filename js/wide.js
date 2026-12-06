@@ -118,7 +118,10 @@ BP.Wide = (function () {
         // правки 30.11: «×2 второй карты» — плашка удваивает урон/броню ДРУГОЙ карты пары (в обе стороны):
         //   плашка у принимающей (in) — удваивается то, что принесла отдаваемая; у отдаваемой (out) — своё число принимающей
         if (k === "dbl") { mod[side === "in" ? "dblGiven" : "dblHost"] = fx.do.dbl; return; }
-        if (CARD_MODS.includes(k)) mod[k] = fx.do[k]; else now[k] = fx.do[k]; });
+        let v = fx.do[k];
+        // Wide Range 2.0: scale — число растёт от статуса владельца плашки (Мощь + Сила, Щит + Стойкость)
+        if (fx.scale && typeof v === "number" && owner) v += fx.scale === "str" ? owner.dmgBuff || 0 : fx.scale === "tough" ? owner.blockBuff || 0 : 0;
+        if (CARD_MODS.includes(k)) mod[k] = v; else now[k] = v; });
       if (Object.keys(mod).length) dst.wMods.push(mod);
       if (Object.keys(now).length) {
         const to = now.critMove ? holder && holder.id : owner && owner.id; // бонус герою — владельцу карты с плашкой
@@ -404,7 +407,7 @@ BP.Wide = (function () {
     (card.mfxPool || []).forEach((id) => { if (lib[id] && !have.has(id) && !lib[id].fixed && !(simple(state) && lib[id].cond)) out.push({ id, w: 3, own: true }); });
     Object.entries(lib).forEach(([id, fx]) => {
       if (!fx.pool || have.has(id) || out.some((o) => o.id === id)) return;
-      if (simple(state) && fx.cond) return; // Wide Range 2.0: без условий
+      if (simple(state) && (fx.cond || id in ((state.config.mergeSimple || {}).remap || {}))) return; // Wide Range 2.0: без условий, только ключевые слова
       // 02.12: вес — по БАЗОВОЙ стоимости карты из config (без «Удешевления» и прочих правок), игрок предложений не видит заранее
       const base = (state.config.cards[card.id] || card).cost || 0;
       const w = (fx.w || [1, 1, 1, 1])[Math.min(3, base)];

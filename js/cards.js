@@ -307,7 +307,7 @@ BP.Cards = (function () {
     const tax = (dst ? (dst.mfx || []).reduce((s, f) => s + ((f.do || {}).aoeTax || 0), 0) : 0) + (BP.Wide4 ? BP.Wide4.mergeTax(card, dst) : 0); // 04.12: «Мердж стоит на 1⚡ дороже»
     // beta-meta: «Лёгкая передача» (карта) и «На всю пати» (первый мердж хода) — бесплатно (налог массовки остаётся)
     if (card.freeMerge || (state.run && state.run.relics.partymerge && !ts.mergesTotal)) return tax;
-    return card.cost + tax;
+    return card.cost + tax + (m.simple ? m.tax || 0 : 0); // Wide Range 2.0: налог простого мерджа
   }
 
   // Тип карты для цвета картинки: melee | ranged | aoe | block | coop | special | filler
