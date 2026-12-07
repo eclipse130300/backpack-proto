@@ -8,7 +8,7 @@
 // =====================================================================
 window.GAME_CONFIG = {
   // Версия конфига. Если поменялась, старые «Настройки» хоста из браузера не применяются (иначе в них нет новых полей).
-  version: 33,   // 06.12 (ночь): Сила/Стойкость, толчки, Предвидение 2⚡; 06.12 (вечер): хлеб с условием, колода 8, мультиудар — половина урона, ранний магазин; Wide Range 2.0 (06.12): карта как в StS (ивенты, магазины, костры с выбором), вожак и миньоны, Ярость последнего, эскалация, простой мердж
+  version: 34,   // 06.12 (ночь 2): бои «поединок»;   // 06.12 (ночь): Сила/Стойкость, толчки, Предвидение 2⚡; 06.12 (вечер): хлеб с условием, колода 8, мультиудар — половина урона, ранний магазин; Wide Range 2.0 (06.12): карта как в StS (ивенты, магазины, костры с выбором), вожак и миньоны, Ярость последнего, эскалация, простой мердж
   // version 30:   // wide-range, 06.12: Колчан за удержанные карты, удалены 6 карт, общие билды одному герою; правки 05.12: «яркие билды» — Power Натиск/Наводчик/Терпение/Мастер ловушек/Мастер стрел, Вызов, Кровь одного героя; 04.12: правки с доски «Пулы карт» (эффекты мерджа, улучшения, Ловкач, Передача); 30.11: благословения над героем, ведро новых карт (до 2 копий), ×2 второй карты, Предвидение, Статусные билды (Кости)
 
   // ---------- Базовые правила боя ----------
@@ -561,6 +561,11 @@ window.GAME_CONFIG = {
     fungus:  { name: "Споровик",     hp: 24, armor: 0,  melee: true,  role: "special", passive: { spores: { status: "hvuln", turns: 2 } }, actions: [{ type: "attack", damage: 6 }, { type: "grow", str: 3 }] },
     shaman:  { name: "Шаман",        hp: 28, armor: 0,  melee: false, role: "special", actions: [{ type: "heal", amount: 10 }, { type: "attack", damage: 5 }] },
     eye:     { name: "Око",          hp: 30, armor: 0,  melee: false, role: "special", passive: { stagger: true }, actions: [{ type: "junk", card: "junk_daze", n: 2, targets: 1 }, { type: "attack", damage: 9 }] },
+    // правки 06.12 (ночь, риск-реворд как в StS): «дуэлянты» — вожаки боёв «поединок» (meta.flavors.duel). Ритм: 2 хода
+    //   терпимо (подгрызаем, ставим сетап), на 3-м замах (видно намерение), на 4-м очень сильный удар. ХП подобран так, чтобы к
+    //   удару его можно было добить, если рискнуть и вложиться в атаку (вожак убит — подручные сбегают).
+    butcher: { name: "Палач",          hp: 70, armor: 0,  melee: true,  role: "special", actions: [{ type: "attack", damage: 8 }, { type: "block", amount: 10 }, { type: "charge" }, { type: "attack", damage: 28 }] },
+    stalker: { name: "Ловчий",         hp: 58, armor: 0,  melee: false, role: "special", actions: [{ type: "attack", damage: 6, targets: 2 }, { type: "grow", str: 2 }, { type: "charge" }, { type: "attack", damage: 8, hits: 3 }] },
     // элиты
     nob:     { name: "Бешеный гнолл", hp: 90, armor: 0, melee: true,  role: "special", passive: { enrage: 2 }, actions: [{ type: "attack", damage: 14 }, { type: "debuff", status: "hvuln", turns: 2, targets: 2 }, { type: "attack", damage: 8, hits: 4 }] },
     sleeper: { name: "Спящий страж", hp: 95, armor: 0,  melee: true,  role: "special", passive: { sleep: 3, metal: 8 }, actions: [{ type: "attack", damage: 16, armor: 8 }, { type: "disable", targets: 1 }, { type: "attack", damage: 9, hits: 2, targets: 2 }, { type: "debuff", status: "weak", amount: 2, turns: 2, targets: 3 }] },
@@ -814,7 +819,9 @@ window.GAME_CONFIG = {
     flavors: {
       mixed: { on: ["w2", "w3"], weight: 60 },
       thick: { on: ["w3"],       weight: 20, first: "thick", name: "толстые" },
-      swarm: { on: ["w2", "w3"], weight: 20, first: "swarm", hp: 0.8, name: "стая" }
+      swarm: { on: ["w2", "w3"], weight: 20, first: "swarm", hp: 0.8, name: "стая" },
+      // правки 06.12 (ночь): поединок — опасный вожак (Палач / Ловчий) + слабый подручный: «уйти в броню или пробить его до удара?»
+      duel:  { on: ["w2", "w3"], weight: 25, first: "duel", name: "поединок" }
     },
     // правки 29.11: толпа — раз в every боёв (случайно 3 или 4; элита и босс сдвигают её на следующий обычный бой)
     //   обычный бой — толпа из 5–6 тупых врагов (06.12: было 6–9 — слишком тяжело, гончих и упырей меньше) (бьют, защищаются, чередуют), чтобы массовки и Разряд были нужны.
@@ -829,6 +836,7 @@ window.GAME_CONFIG = {
       small: [["cultist", "ghoul"], ["ghoul", "beetle"], ["cultist", "hound", "hound"], ["slime"], ["spiker", "archer"], ["ghoul", "hound", "shaman"]],
       first: [["ghoul", "hound", "archer", "cultist"], ["ghoul", "ghoul", "hexer"], ["warden", "ghoul", "archer", "hound"], ["slime", "archer"],
               ["beetle", "ghoul", "fungus"], ["spiker", "ghoul", "shaman"], ["hound", "hound", "ghoul", "hexer"], ["eye", "ghoul", "ghoul"], ["brute", "archer"]],
+      duel:  [["butcher", "hound"], ["butcher", "archer"], ["stalker", "hound"], ["stalker", "ghoul"]],
       thick: [["brute", "ghoul"], ["brute", "shaman"], ["brute", "hound", "hound"], ["slime", "slime"]],
       swarm: [["hound", "hound", "hound", "hound", "hound"], ["ghoul", "hound", "hound", "hound", "archer"], ["hound", "hound", "hound", "archer", "archer"], ["cultist", "hound", "hound", "hound", "hound"]],
       elite: [["nob"], ["nob", "hound"], ["sleeper", "archer"], ["golem"], ["eye", "eye", "eye"], ["brute", "warden", "cultist"], ["brute", "ghoul", "hexer"]],

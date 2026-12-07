@@ -27,7 +27,7 @@ let REAL = null, fightNo = 0;
 const fights = []; // {kind, no, turns, danger, riskKill, safeKill, turtle, hit}
 let cur = null, snap = null, lastKey = "";
 const setup0 = BP.Minions.setup;
-BP.Minions.setup = (state) => { setup0(state); REAL = state; fightNo++; cur = { kind: (state.enc || {}).kind || "?", no: fightNo, danger: 0, riskKill: 0, safeKill: 0, turtle: 0, hit: 0, turns: 0 }; fights.push(cur); snap = null; lastKey = ""; };
+BP.Minions.setup = (state) => { setup0(state); REAL = state; fightNo++; cur = { kind: (state.enc || {}).flavor || (state.enc || {}).kind || "?", no: fightNo, danger: 0, riskKill: 0, safeKill: 0, turtle: 0, hit: 0, turns: 0 }; fights.push(cur); snap = null; lastKey = ""; };
 const vuln = (h) => (BP.Foes && BP.Foes.has(h, "hvuln") ? 1.5 : 1);
 function takeSnap(s) {
   const out = [];
@@ -71,13 +71,13 @@ BP.Engine.startFight = function (state) { const r = sf0.apply(this, arguments); 
 let wins = 0; const t0 = Date.now();
 for (let i = 0; i < RUNS; i++) { fightNo = 0; if (BP.Sim.runOnce(CFG, BOT).win) wins++; }
 
-const by = {}; fights.forEach((f) => { const k = f.kind === "boss" ? "boss" : f.kind === "elite" ? "elite" : "fight"; (by[k] = by[k] || []).push(f); });
+const by = {}; fights.forEach((f) => { const k = f.kind; (by[k] = by[k] || []).push(f); });
 const pct = (a, b) => (b ? Math.round((100 * a) / b) + "%" : "—");
 console.log(`\n=== риск-реворд, ${BOT}, ${RUNS} забегов, побед ${pct(wins, RUNS)} (опасно: удар ≥${DANGER * 100}% ХП, сильно пробили: ≥${PUNISH * 100}% ХП) ===`);
-console.log("Вид боя   боёв  опасн./бой  рискнул и добил  добил в броне  ушёл в броню  пробили   боёв с «рискнул и добил»");
+console.log("Вид боя   боёв  ходов  опасн./бой  рискнул и добил  добил в броне  ушёл в броню  пробили   боёв с «рискнул и добил»");
 Object.entries(by).forEach(([k, l]) => {
   const s = (f) => l.reduce((a, x) => a + x[f], 0), d = s("danger");
-  console.log(`${k.padEnd(9)} ${String(l.length).padStart(4)}  ${(d / l.length).toFixed(1).padStart(10)}  ${pct(s("riskKill"), d).padStart(15)}  ${pct(s("safeKill"), d).padStart(13)}  ${pct(s("turtle"), d).padStart(12)}  ${pct(s("hit"), d).padStart(7)}   ${pct(l.filter((f) => f.riskKill > 0).length, l.length).padStart(10)}`);
+  console.log(`${k.padEnd(9)} ${String(l.length).padStart(4)}  ${(s("turns") / l.length).toFixed(1).padStart(5)}  ${(d / l.length).toFixed(1).padStart(10)}  ${pct(s("riskKill"), d).padStart(15)}  ${pct(s("safeKill"), d).padStart(13)}  ${pct(s("turtle"), d).padStart(12)}  ${pct(s("hit"), d).padStart(7)}   ${pct(l.filter((f) => f.riskKill > 0).length, l.length).padStart(10)}`);
 });
 const all = fights, d = all.reduce((a, x) => a + x.danger, 0);
 console.log(`Всего: боёв ${all.length}, опасных моментов ${d}, «рискнул и добил» ${pct(all.reduce((a, x) => a + x.riskKill, 0), d)}, боёв с таким моментом ${pct(all.filter((f) => f.riskKill > 0).length, all.length)}`);
