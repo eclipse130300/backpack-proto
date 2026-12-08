@@ -179,8 +179,8 @@ BP.UIGame = (function () {
     const mergeOk = !readonly && BP.Gifts.mergeable(c) && BP.Cards.mergeCost(state, hero, c) <= avail;
     // обдуманный мердж (js/offer.js): выбранную свою карту можно выложить для мерджа, если в игре есть другие игроки
     const off = BP.Offer.offered(state, hero), isOff = !!off && off.uid === c.uid;
-    const others = BP.Offer.on(state) && state.heroes.some((x) => x.owner && x.owner !== hero.owner);
-    const offerBtn = !readonly && others && ui.selected === c.uid && (isOff || BP.Wide.mergeable(c)) && (!c.donor || c.multiMerge || BP.Wide.multi(state))
+    const others = BP.Offer.on(state) && state.heroes.some((x) => x.alive && x.id !== hero.id); // 08.12: и в соло
+    const offerBtn = !readonly && others && ui.selected === c.uid && (isOff || BP.Wide.mergeable(c)) && (!c.donor || c.multiMerge || BP.Wide.multi(state) || BP.Wide.simple(state))
       ? `<button class="offer-btn ${isOff ? "" : "primary"}" data-act="offer" data-hero="${hero.id}" data-card="${isOff ? "" : c.uid}">${isOff ? "✕ Убрать со стола" : "⇪ Выложить для мерджа"}</button>` : "";
     const cls = ["card", "k-" + kind, state.shared ? (c.shared ? "is-shared" : "is-own") : "", readonly ? "readonly" : "", grey(state, hero, c, avail) ? "unaffordable" : "", mergeOk ? "can-merge" : "", ui.selected === c.uid ? "selected" : "", c.id && /^unity/.test(c.id) ? "test" : "", c.questCard ? "quest-card" : "",
       // эволюция (js/evolve.js): золотая рамка — эволюционная, фиолетовое свечение — можно эволюционировать сейчас

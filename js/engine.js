@@ -163,6 +163,7 @@ BP.Engine = (function () {
     });
     arrive(state, BP.Reinforce.onTurnStart(state, maker(state)));
     state.enemies.forEach((e) => { if (e.alive) { e.pushedThisTurn = false; e.vuln = false; e.deathMark = null; computeIntent(state, e); } });
+    if (BP.Wide7) BP.Wide7.turnStart(state); // 08.12: благословения, Разгон, решающий ход врагов (js/wide7.js)
     if (BP.Wide2 && (state.traps || []).length) { BP.Wide2.turnTraps(state); checkFightEnd(state); } // полишинг 06.12: ловушки под врагами срабатывают в начале хода
     Object.values(state.players).forEach((p) => (p.ready = false));
   }
@@ -416,6 +417,7 @@ BP.Engine = (function () {
     if (!m.enabled) return "Мердж выключен";
     if (ally.id === hero.id) return "Мердж — только в карту союзника";
     if (!ally.alive) return "Союзник пал";
+    if (BP.Wide7) { const ban = BP.Wide7.mergeBan(state, hero, ally); if (ban) return ban; } // 08.12: Часовня молнии
     if (m.simple && (hero.gives || 0) <= 0) return "Передачи на этот ход кончились"; // полишинг 06.12: ресурс «Передачи»
     if (m.perTurn && (state.turnStats.merges[hero.id] || 0) >= m.perTurn) return `Мердж — не больше ${m.perTurn} за ход у героя`; // Wide Range 2.0
     if (m.partyPerTurn && (state.turnStats.mergesTotal || 0) >= m.partyPerTurn) return `Мердж — не больше ${m.partyPerTurn} за ход на всю пати`;

@@ -16,6 +16,7 @@ BP.Status = (function () {
     const ar = BP.Wide ? BP.Wide.arcaneOf(state, h) : 0;
     if (ar) add("✨", "Благословение: Чародейство", `С начала забега: каждая атака героя делает его следующие атаки в этот ход сильнее на ${ar}. Сгорает в конце хода.`);
     if (pm.startBlock) add("⛨", `Благословение: Закалка +${pm.startBlock}`, `Навсегда: +${pm.startBlock} брони в начале каждого боя.`);
+    if (BP.Wide7) BP.Wide7.blessList(state, h).forEach((b) => add(b.icon, b.name, b.text)); // 08.12: вечные благословения из Храма и часовен
     Object.keys((state.run && state.run.relics) || {}).forEach((id) => { const u = U[id]; if (u) add(u.icon, `Благословение пати: ${u.name}`, `Всей пати навсегда: ${u.text}.`); });
     return out;
   }
@@ -47,6 +48,7 @@ BP.Status = (function () {
     if (h.mergeStr) add("🤝", `Ярость товарищей ${h.mergeStr}`, `Каждый мердж в карту героя даёт +${h.mergeStr} Силы на бой.`);
     if (h.aoeBonus) add("🔥", `Стихии +${h.aoeBonus}`, `Все массовки героя наносят на ${h.aoeBonus} урона больше.`);
     if (BP.Wide3) BP.Wide3.heroStatus(state, h, add);
+    if (BP.Wide7) BP.Wide7.heroStatus(state, h, add); // 08.12: запреты часовен
     if (BP.Wide5) BP.Wide5.heroStatus(state, h, add); // 05.12 // 04.12: Кровь (тест)
     if (h.quiver) add("🏹", `Колчан +${h.quiver}`, `В конце хода каждая удержанная карта в руке — +${h.quiver} Силы на бой.`);
     return out;

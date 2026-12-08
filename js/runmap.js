@@ -90,6 +90,9 @@ BP.RunMap = (function () {
       cur.forEach((n) => { n.next = [n.x - 1, n.x, n.x + 1].filter((x) => x >= 0 && x < W).filter((x) => x === n.x || Math.random() < 0.45).map((x) => nxt[x].id); });
       nxt.forEach((m) => { if (!cur.some((n) => n.next.includes(m.id))) (cur.find((n) => n.x === m.x) || cur[0]).next.push(m.id); });
     }
+    // 08.12: храмы (mc.temples) — на случайные узлы этажей 3..F−1 (не магазин/костёр/элита), по одному на этаж
+    const tf = shuffle(floors.filter((r) => r[0].f >= 3 && r[0].f < F && !fixed(r[0].f)).map((r) => r[0].f)).slice(0, mc.temples || 0);
+    tf.forEach((f) => { const c = floors[f - 1].filter((n) => !["elite", "shop", "camp"].includes(n.type)); if (c.length) c[Math.floor(Math.random() * c.length)].type = "temple"; });
     const boss = { id: "boss", f: F + 1, x: Math.floor(W / 2), type: "boss", next: [] };
     floors[floors.length - 1].forEach((n) => (n.next = ["boss"]));
     floors.push([boss]);
@@ -169,7 +172,7 @@ BP.RunMap = (function () {
     state.run.node = n.id; state.run.visited.push(n.id); state.run.floor = n.f; state.run.vote = null;
     Object.values(state.players).forEach((p) => (p.ready = false));
     state.reward = null; state.forge = null; state.mforge = null; state.campResult = null; state.node = null;
-    if (BP.Nodes && ["event", "shop"].includes(n.type) || (BP.Nodes && n.type === "camp" && state.config.meta.campChoice)) { BP.Nodes.enter(state, n); return null; } // Wide Range 2.0
+    if (BP.Nodes && ["event", "shop", "temple", "chapel"].includes(n.type) || (BP.Nodes && n.type === "camp" && state.config.meta.campChoice)) { BP.Nodes.enter(state, n); return null; } // Wide Range 2.0
     if (["w2", "w3", "elite", "boss"].includes(n.type)) { BP.Engine.startFight(state, makeEncounter(state, n)); return null; }
     if (n.type === "camp") { state.phase = "camp"; BP.Meta.camp(state); return null; }
     if (n.type === "forge") { state.phase = "forge"; state.forge = { done: {} }; BP.Meta.refreshView(state); return null; }
@@ -231,8 +234,8 @@ BP.RunMap = (function () {
     return "reward";
   }
 
-  const LABEL = { w2: "Стычка", w3: "Бой", elite: "Элита", camp: "Костёр", forge: "Кузница", mforge: "Мердж-кузня", treasure: "Сокровище", boss: "Босс", shop: "Магазин", event: "Ивент" };
-  const ICON = { w2: "⚔", w3: "⚔⚔", elite: "💀", camp: "🔥", forge: "⚒", mforge: "✦", treasure: "💎", boss: "👑", shop: "🛒", event: "❓" };
+  const LABEL = { w2: "Стычка", w3: "Бой", elite: "Элита", camp: "Костёр", forge: "Кузница", mforge: "Мердж-кузня", treasure: "Сокровище", boss: "Босс", shop: "Магазин", event: "Ивент", temple: "Храм", chapel: "Часовня" };
+  const ICON = { w2: "⚔", w3: "⚔⚔", elite: "💀", camp: "🔥", forge: "⚒", mforge: "✦", treasure: "💎", boss: "👑", shop: "🛒", event: "❓", temple: "⛪", chapel: "⛩" };
   const label = (t) => LABEL[t] || t;
 
   return { generate, options, openVote, vote, go, node, nodes, afterWin, makeEncounter, label, ICON, PICK_MS };

@@ -34,6 +34,8 @@ BP.Drag = (function () {
       if (!s.config.tests.merge.enabled || el.dataset.hero === hero.id) return false;
       const ally = s.heroes.find((h) => h.id === el.dataset.hero);
       const dst = ally && ally.hand.find((c) => c.uid === el.dataset.card);
+      if (dst && BP.Offer.mergeBlock(s, null, ally, dst)) return false; // 08.12: только в выложенную карту
+      if (BP.Wide7 && BP.Wide7.mergeBan(s, hero, ally)) return false; // 08.12: Часовня молнии
       return !!dst && BP.Cards.canMerge(s, card, dst) && BP.Cards.mergeCost(s, hero, card, dst) <= avail(s, hero);
     }
     if (card.cost > avail(s, hero)) return false;

@@ -55,15 +55,13 @@ BP.Wide = (function () {
     (ids || []).forEach((id) => { const x = id in rm ? rm[id] : id; if (x && !out.includes(x)) out.push(x); });
     return out;
   }
-  // Полишинг 06.12: простой мердж — у массовок ограничений нет, у мультиударов один автоматический эффект
-  //   (правки 06.12, вечер) «мердж: каждый удар + половина урона отданной карты» (do.half), без доплаты ⚡
-  const LIMITS = ["aoe_tax", "flat2hit", "flat4"];
+  // Полишинг 06.12: простой мердж — у массовок ограничений нет.
+  // 08.12: мультиудары — без «половины урона»: остаётся только их плашка-кап «Мердж: максимум +2 урона» (flat2hit, минус-эффект).
+  //   Сняли её (Чистый мердж, Часовня очищения) — урон отданной карты идёт целиком в каждый удар.
+  const LIMITS = ["aoe_tax", "flat4"];
   function simpleFixed(state, card) {
-    const m = state.config.tests.merge, d = dmgOf(card), multiHit = d && (d.hits || 1) > 1 && card.attack !== "aoe";
+    const d = dmgOf(card), multiHit = d && (d.hits || 1) > 1 && card.attack !== "aoe";
     card.mfx = (card.mfx || []).filter((f) => !LIMITS.includes(f.id) || (f.id === "flat4" && !multiHit && card.attack !== "aoe"));
-    if (!multiHit) return;
-    const tax = m.multiTax || 0;
-    card.mfx.unshift({ id: "multi_merge", side: "in", fixed: true, neg: true, do: tax ? { half: true, aoeTax: tax } : { half: true }, text: `Мультиудар: мердж${tax ? ` +${tax}⚡` : ""}, каждый удар + половина урона отданной` });
   }
   function addFx(state, card, ids) {
     const have = new Set((card.mfx || []).map((f) => f.id));
@@ -246,6 +244,7 @@ BP.Wide = (function () {
       if (p.str) { addStr(to, p.str, p.dur); notes.push(`${to.name} +${p.str} Силы ${p.dur === "fight" ? "на бой" : "на ход"}`); }
       if (p.tough) { addTough(to, p.tough, p.dur); notes.push(`${to.name} +${p.tough} Стойкости ${p.dur === "fight" ? "на бой" : "на ход"}`); }
       if (p.sharpen) { Object.values(to.crit || {}).forEach((c) => { c.every = Math.max(1, c.every - p.sharpen); c.count = Math.min(c.count, c.every - 1); }); notes.push(`${to.name}: крит на ${p.sharpen} удар раньше до конца боя`); }
+      if (BP.Wide7) BP.Wide7.pending(state, to, p, notes); // 08.12: Разгон, Передача
       if (p.critMove && hero.critReady) { hero.critReady = false; ally.critReady = true; notes.push(`«Крит готов» → ${ally.name}`); }
       if (p.copy) {
         const cp = release0(clone(card)); cp.uid = "c" + state.seq++; cp.ex = true; cp.exhaust = true; cp.copyOf = card.name; cp.owner = hero.id;

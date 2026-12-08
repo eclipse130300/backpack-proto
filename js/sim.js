@@ -24,6 +24,11 @@ BP.Sim = (function () {
     return err;
   };
   const energyOf = (s, h) => (s.pool ? s.pool.amount : h.energy);
+  // 08.12: предложение карт (js/offer.js) — выложить карту союзника, если она ещё не выложена
+  const offerFor = (s, hid, uid) => {
+    const h = s.heroes.find((x) => x.id === hid), off = h && BP.Offer.offered(s, h);
+    if (h && BP.Offer.on(s) && (!off || off.uid !== uid)) act(s, { a: "offer", hero: hid, card: uid });
+  };
 
   // Угроза врага = средний урон по героям за ход (для бонуса за убийство)
   function threat(s, e) {
@@ -190,6 +195,7 @@ BP.Sim = (function () {
     let best = null;
     cands.sort((x, y) => y.gain - x.gain).slice(0, W.mergeCands).forEach(({ a, d, gain }) => {
       const after = cloneState(s);
+      offerFor(after, a.id, d.uid); // 08.12: предложение карт — бот-хозяин сначала выкладывает карту
       if (act(after, { a: "merge", hero: hero.id, card: card.uid, ally: a.id, allyCard: d.uid })) return;
       const a2 = after.heroes.find((h) => h.id === a.id), d2 = a2.hand.find((c) => c.uid === d.uid);
       const bestPlay = (st, h, c) => {
@@ -250,7 +256,7 @@ BP.Sim = (function () {
       const sub = bestSubset(items, energyOf(s, h));
       sub.set.forEach((it) => { if (!pick || it.score > pick.score) pick = it; });
     }
-    if (pick && pick.merge) { const err = act(s, { a: "merge", hero: pick.hero.id, card: pick.card.uid, ally: pick.merge.ally, allyCard: pick.merge.allyCard }); return !err; }
+    if (pick && pick.merge) { offerFor(s, pick.merge.ally, pick.merge.allyCard); const err = act(s, { a: "merge", hero: pick.hero.id, card: pick.card.uid, ally: pick.merge.ally, allyCard: pick.merge.allyCard }); return !err; }
     if (pick) { act(s, { a: "play", hero: pick.hero.id, card: pick.card.uid, target: pick.target }); return true; }
     // в конце хода: «Единение», если у кого-то осталась энергия, а у другого — неоплатные карты
     if (!s.pool) {
@@ -311,9 +317,9 @@ BP.Sim = (function () {
     const by = (t) => opts.filter((id) => BP.RunMap.node(s, id).type === t);
     // 06.12: как игрок в StS — магазин и ивенты охотно, элита при хорошем ХП (до 2 за забег), костёр при плохом
     const elites = s.run.elites || 0, wantElite = hp > 0.7 && elites < 2;
-    const pref = hp < 0.5 ? ["mforge", "camp", "shop", "treasure", "event", "w2", "forge", "w3", "elite"]
-      : wantElite ? ["mforge", "treasure", "shop", "elite", "event", "w3", "forge", "w2", "camp"]
-      : ["mforge", "treasure", "shop", "event", "w2", "forge", "w3", hp < 0.65 ? "camp" : "elite", hp < 0.65 ? "elite" : "camp"];
+    const pref = hp < 0.5 ? ["mforge", "camp", "shop", "treasure", "temple", "event", "chapel", "w2", "forge", "w3", "elite"]
+      : wantElite ? ["mforge", "treasure", "temple", "shop", "elite", "event", "chapel", "w3", "forge", "w2", "camp"]
+      : ["mforge", "treasure", "temple", "shop", "event", "chapel", "w2", "forge", "w3", hp < 0.65 ? "camp" : "elite", hp < 0.65 ? "elite" : "camp"];
     for (const t of pref) { const l = by(t); if (l.length && (t !== "forge" || Math.random() < 0.6)) { if (t === "elite") s.run.elites = elites + 1; return rand(l); } }
     return rand(opts);
   }

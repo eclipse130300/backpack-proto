@@ -207,9 +207,10 @@ BP.Cards = (function () {
   }
 
   // Улучшения-синергии (правки 29.11): урон атаки растёт от того, что пати сделала в этот ход
-  function synergy(state, card) {
+  function synergy(state, card, target) {
     const ts = state.turnStats || {};
-    return (card.perMerge || 0) * (ts.mergesTotal || 0) + (card.perSkill || 0) * (ts.skills || 0) + (card.perDraw || 0) * (ts.extraDraw || 0) + (BP.Wide5 ? BP.Wide5.bonus(state, card) : 0) + (BP.Wide6 ? BP.Wide6.bonus(state, card) : 0); // 06.12 (вечер): хлеб с условием // 05.12: Терпение, Мастер стрел
+    state._synT = target || null; // 08.12: цель — для «врагов рядом с целью» и «Пронзающего» (js/wide7.js)
+    try { return (BP.Wide7 ? BP.Wide7.bonus(state, card) : 0) + (card.perMerge || 0) * (ts.mergesTotal || 0) + (card.perSkill || 0) * (ts.skills || 0) + (card.perDraw || 0) * (ts.extraDraw || 0) + (BP.Wide5 ? BP.Wide5.bonus(state, card) : 0) + (BP.Wide6 ? BP.Wide6.bonus(state, card) : 0); } finally { delete state._synT; } // 06.12 (вечер): хлеб с условием // 05.12: Терпение, Мастер стрел
   }
 
   function weakness(hero) {
@@ -224,7 +225,7 @@ BP.Cards = (function () {
     const targets = areaTargets(state, hero, card, target);
     // + Сила (js/mech.js). wide-range: Сила ×strMult (Тяжёлый удар), урон = броня героя (Удар щитом), массовки + Сила стихий
     const per = card.perHand ? hero.hand.filter((c) => c.uid !== card.uid).length : 1; // Разряд колчана: × карт в руке
-    const base = Math.max(0, dmgEff.amount * per + (card.perBone ? (hero.bones || 0) * card.perBone : 0) + (card.dmgFromBlock ? hero.block || 0 : 0) - weakness(hero) + (hero.dmgBuff || 0) * (card.strMult || 1) + (card.attack === "aoe" ? hero.aoeBonus || 0 : 0) + (hero.arcane || 0) + synergy(state, card)); // 29.11 (2): Чародейство — благословение мага (все его атаки); Сплочённость / Сноровка / Натиск
+    const base = Math.max(0, dmgEff.amount * per + (card.perBone ? (hero.bones || 0) * card.perBone : 0) + (card.dmgFromBlock ? hero.block || 0 : 0) - weakness(hero) + (hero.dmgBuff || 0) * (card.strMult || 1) + (card.attack === "aoe" ? hero.aoeBonus || 0 : 0) + (hero.arcane || 0) + synergy(state, card, target)); // 29.11 (2): Чародейство — благословение мага (все его атаки); Сплочённость / Сноровка / Натиск
     const areaHits = targets.map((t) => ({ enemy: t.e.uid, amount: Math.ceil(base * t.f - 1e-9) })); // до крита — для Повтора
     const crit = card.weapon && !card.weak ? hero.crit[card.weapon] : null; // слабые удары не двигают крит и не критуют (18.10)
     const every = crit ? Math.max(1, crit.every - (card.sharpPerm || 0)) : 0; // beta-meta: «Острота» — крит этой картой на N ударов раньше

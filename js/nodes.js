@@ -43,6 +43,7 @@ BP.Nodes = (function () {
     const node = { id: state.seq++, kind, offers: {}, picks: {}, done: {} };
     BP.Meta.refreshView(state);
     if (kind === "event") node.event = pickEvent(state);
+    if (BP.Shrines && BP.Shrines.isShrine(node)) { state.node = node; state.phase = "node"; BP.Shrines.enter(state, node); return; } // 08.12: Храм, часовни (js/shrines.js)
     state.heroes.forEach((h) => (node.offers[h.id] = offersFor(state, node, h)));
     state.node = node; state.phase = "node";
     BP.Engine.log(state, "Пати", kind === "event" ? `ивент «${M(state).events[node.event].name}»` : kind === "shop" ? "магазин" : "костёр");
@@ -93,6 +94,7 @@ BP.Nodes = (function () {
     if (need === "up") return BP.Meta.canForgeUp(state, h, c);
     if (need === "remove" || need === "transform") return (state.run.decks[h.id] || []).length > (M(state).minDeck || 0) || need === "transform";
     if (need === "dupe") return !c.junk;
+    if (need === "wipe") return (c.mfx || []).length > 0; // 08.12: Часовня забвения — у карты есть эффекты мерджа
     return true;
   }
   const maxPicks = (state, node) => (node.kind === "shop" ? (M(state).shop || {}).picks || 2 : 1);
@@ -105,6 +107,7 @@ BP.Nodes = (function () {
     const node = state.node;
     if (!node) return "Не узел";
     if (node.done[h.id]) return "Уже сделано";
+    if (BP.Shrines && BP.Shrines.isShrine(node)) return BP.Shrines.pick(state, h, idx, cardUid); // 08.12
     const picks = node.picks[h.id] || (node.picks[h.id] = []);
     if (idx === -1) { node.done[h.id] = picks.length ? doneText(state, node, h) : "ушёл"; return null; }
     const o = (node.offers[h.id] || [])[idx];
@@ -173,6 +176,7 @@ BP.Nodes = (function () {
   // ---------- Бот ----------
   function bot(state, act) {
     const node = state.node;
+    if (BP.Shrines && BP.Shrines.isShrine(node)) return BP.Shrines.bot(state, act); // 08.12
     state.heroes.forEach((h) => {
       let guard = 0;
       while (!node.done[h.id] && guard++ < 6) {
@@ -198,5 +202,5 @@ BP.Nodes = (function () {
     });
   }
 
-  return { enter, pick, isDone, cardOk, maxPicks, bot, rollCard };
+  return { enter, pick, isDone, cardOk, maxPicks, bot, rollCard, applyEff: apply };
 })();

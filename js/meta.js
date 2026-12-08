@@ -124,6 +124,7 @@ BP.Meta = (function () {
     if (u.permerge) card.perMerge = 2 * u.permerge; // правки 29.11: +2 за мердж пати в этот ход
     if (u.perskill) card.skillTough = 2 * u.perskill; //   05.12: +2 Стойкости на ход за скилл пати в этот ход (js/wide5.js)
     if (u.perdraw) card.perDraw = 3 * u.perdraw;    //   +3 за карту, взятую сверх обычного добора (05.12: не выпадает)
+    if (u.wipe) { card.mfx = []; card.fxPool = []; card.mfxPool = []; card.cleanMerge = true; } // 08.12: Часовня забвения — все эффекты мерджа сняты
     if (u.cleanmerge) { card.mfx = (card.mfx || []).filter((f) => !f.neg); card.cleanMerge = true; } // 05.12: «Чистый мердж»
     if (u.multimerge) card.multiMerge = true;       //   «Безлимитный мердж»
     if (u.cleanse) card.upCleanse = true;
@@ -280,6 +281,9 @@ BP.Meta = (function () {
     if (defs < 1 && Math.random() < 0.3) { const d = list.filter(isDef); if (d.length) list = d; else { const d2 = all.filter((c) => isDef(c) && rarityOf(state, c) !== "rare"); if (d2.length) list = d2; } }
     // в первых боях — чаще карты с эффектами мерджа (мердж нужен с начала забега); 06.12 (вечер): числа — meta.mfxEarly
     else if (state.run.fights < ((m.mfxEarly || {}).fights ?? 4) && Math.random() < ((m.mfxEarly || {}).chance ?? 0.6)) { const mf = list.filter((id) => (cards[id].mfx || []).length); if (mf.length) list = mf; }
+    // 08.12: Шипы «зафоршены» — есть карта Шипов → с шансом meta.forceThorns слот отдаётся буст-карте Шипов (needs: "thorns")
+    const hasThorns = deck.some((sp) => (cards[sp.id].effects || []).some((e) => e.type === "thorns"));
+    if (hasThorns && Math.random() < (m.forceThorns || 0)) { const th = all.filter((id) => cards[id].needs === "thorns"); if (th.length) list = th; }
     const cid = rand(list);
     return { type: "card", card: cid, rarity: rarityOf(state, cid), owned: !!have[cid] };
   }
@@ -521,5 +525,5 @@ BP.Meta = (function () {
     return u.text + (u.risk ? `, ${u.risk}` : ""); // 27.11: коротко — «урон карты ×2, Экзост»
   }
 
-  return { grant, fits, numDelta, numText, isOn, createRun, build, apply, refreshView, makeReward, pick, forge, canForgeUp, camp, offerTitle, offerText, specOf, pool, rarityOf, TIERS };
+  return { upOffer, grant, fits, numDelta, numText, isOn, createRun, build, apply, refreshView, makeReward, pick, forge, canForgeUp, camp, offerTitle, offerText, specOf, pool, rarityOf, TIERS };
 })();
