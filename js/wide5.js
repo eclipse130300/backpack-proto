@@ -50,7 +50,7 @@ BP.Wide5 = (function () {
   function onPlayed(state, hero, card) {
     if (!card.skillTough) return;
     const n = ((state.turnStats || {}).skills || 0) * card.skillTough;
-    if (n > 0) { BP.Wide.addTough(hero, n, "turn"); E().log(state, hero.name, `Сноровка: +${n} Стойкости на ход`); }
+    if (n > 0) { BP.Wide.addTough(hero, n, "fight"); E().log(state, hero.name, `Сноровка: +${n} Стойкости на бой`); } // 08.12: на бой (копится), было на ход
   }
 
   function applyEffect(state, h, card, ef, tHero, primary) {

@@ -31,8 +31,9 @@ window.GAME_CONFIG = {
     collisionDamage: 0,          // урон обоим при столкновении (wide-range: 0 — урона нет, только Уязвимость)
     partyHand: 15,               // wide-range (24.11): максимум карт в руках всей пати; добор сверх лимита сгорает (уходит в сброс)
     markBonus: 0.5,              // Метка: следующий удар по врагу +50%
-    bloodEvery: 15,              // 04.12 (тест Крови): каждые 15 кровавого урона героя — он лечится на bloodHeal
+    bloodEvery: 20,              // 04.12 (тест Крови): каждые bloodEvery кровавого урона героя — он лечится на bloodHeal; 08.12 (баланс по аналитике): 15 → 20
     bloodHeal: 4,
+    bloodStr: 1,                 // 08.12: и ещё +bloodStr Силы на бой за каждое срабатывание (копится) — Кровь разгоняется к концу боя
     weakFactor: 0.5,             // Слабость врага: его ближайшая атака ×0.5
     // 27.11: урон врагов растёт с ходами — бой нельзя тянуть. С хода from каждый ход +per к урону ударов (складывается):
     //   ход 4 — +25%, ход 5 — +50%, ход 6 — +75%… Видно на враге значком «Ярость боя». per: 0 — выключено.
@@ -337,12 +338,12 @@ window.GAME_CONFIG = {
     w_swordshield: { name: "Щит и меч",     cost: 1, icon: "bash",   target: "enemy", attack: "melee", rarity: "common", build: ["def"], mfx: ["k_guard"], effects: [{ type: "damage", amount: 4 }, { type: "blockSelf", amount: 4 }] }, // 08.12: 4 урона + 4 брони (условного мерджа больше нет)
     // правки 29.11: Сила на ход — дешёвая и сильная (как в StS: 0⚡, +2), у карт за 0 эффект мерджа — Удержание
     w_warcry:   { name: "Боевой клич",      cost: 1, icon: "taunt",  target: "none", ex: true, rarity: "common", build: ["str", "ber"], mfx: ["retain_both"], effects: [{ type: "str", amount: 2, dur: "turn", party: true }] }, // полишинг 06.12: 0⚡ +2 всем → 1⚡ +3 всем // 06.12 (ночь): +3 → +2 на всю пати (Дмитрий: имба)
-    w_wall:     { name: "Стена щитов",      cost: 2, icon: "shield", target: "self", rarity: "uncommon", build: ["def"], mfx: ["k_guard"], effects: [{ type: "block", amount: 14 }] }, // 06.12 (вечер), агент: обычная → средняя (вторая средняя защита воина: в магазине не всегда «Стена щитов» w_shieldwall)
+    w_wall:     { name: "Стена щитов",      cost: 2, icon: "shield", target: "self", rarity: "uncommon", build: ["def"], mfx: ["k_guard"], effects: [{ type: "block", amount: 16 }] }, // 06.12 (вечер), агент: обычная → средняя (вторая средняя защита воина: в магазине не всегда «Стена щитов» w_shieldwall) // 08.12 (баланс по аналитике): 14 → 16 брони
     // 26.11: защита для наград — кооперативная броня (себе и союзнику)
     w_guard:    { name: "Строй",            cost: 1, icon: "cover",  target: "none", rarity: "common", build: ["def"], isNew: true, added: "26.11", effects: [{ type: "blockParty", amount: 4 }] }, // 29.11 (2): без цели — карты на союзника не мерджатся, а этой мерджиться можно: вся пати +4 брони
     w_bash:     { name: "Удар щитом",       cost: 1, icon: "bash",   target: "enemy", attack: "melee", dmgFromBlock: true, ignoreCover: true, rarity: "uncommon", build: ["def"], effects: [{ type: "damage", amount: 0 }] },
-    w_unbreak:  { name: "Несокрушимость",   cost: 3, icon: "barrier", target: "none", power: true, rarity: "rare", build: ["def"], effects: [{ type: "keepBlock", party: true }] }, // 06.12: 3⚡ → 2⚡ // 06.12 (ночь): броня не сгорает у всей пати, 3⚡
-    w_spikes:   { name: "Шипастый доспех",  cost: 1, icon: "shield", target: "none", power: true, rarity: "common", build: ["def", "thorns"], effects: [{ type: "thorns", amount: 3 }] },
+    w_unbreak:  { name: "Несокрушимость",   cost: 2, icon: "barrier", target: "none", power: true, rarity: "rare", build: ["def"], effects: [{ type: "keepBlock", party: true, amount: 4 }] }, // 06.12: 3⚡ → 2⚡ // 06.12 (ночь): броня не сгорает у всей пати, 3⚡ // 08.12 (баланс по аналитике): 3⚡ → 2⚡, ещё +4 брони воину в начале каждого хода (amount)
+    w_spikes:   { name: "Шипастый доспех",  cost: 1, icon: "shield", target: "none", power: true, rarity: "common", build: ["def", "thorns"], effects: [{ type: "thorns", amount: 4 }] }, // 08.12 (баланс по аналитике): Шипы 3 → 4
     w_stance:   { name: "Стойка",           cost: 1, icon: "shield", target: "self", rarity: "common", build: ["def"], fxPool: ["k_guard"], effects: [{ type: "block", amount: 4 }, { type: "tough", amount: 1, dur: "fight" }] },
     w_temper:   { name: "Боевой настрой",          cost: 1, icon: "unity",  target: "none", rarity: "common", /* полишинг 06.12: Сила на бой — без Экзоста */ build: ["str"], effects: [{ type: "str", amount: 2, dur: "fight" }] },
     w_comrades: { name: "Ярость товарищей", cost: 2, icon: "unity",  target: "none", power: true, rarity: "uncommon", build: ["str", "merge"], effects: [{ type: "mergeStr", amount: 2 }] }, // 05.12: +2 Силы НА ХОД за каждый мердж в карту героя (было +1 на бой), редкая → средняя
@@ -354,7 +355,7 @@ window.GAME_CONFIG = {
     w_flurry:   { name: "Шквал ударов",     cost: 2, icon: "slash",  target: "enemy", attack: "melee", rarity: "uncommon", build: ["ber", "str"], mfx: ["flat2hit"], effects: [{ type: "damage", amount: 4, hits: 3 }] }, // 08.12: 3×4 → 4×3 (без плашки-капа мердж идёт целиком в каждый удар)
     w_second:   { name: "Второе дыхание",   cost: 1, icon: "unity",  target: "none", rarity: "common", build: ["ber", "str"], effects: [{ type: "str", amount: 6, dur: "turn" }] }, // 29.11: 1⚡ +4 → 0⚡ +3; полишинг 06.12: Сила на ход ощутимая — 1⚡ +6
     // полишинг 06.12: больше карт Силы. На бой — +2 (без Экзоста), на ход — +5…6 (такую карту выгодно отдать союзнику мерджем)
-    w_trance:   { name: "Боевой транс",     cost: 1, icon: "unity",  target: "none", rarity: "common", build: ["str"], isNew: true, added: "06.12", effects: [{ type: "str", amount: 2, dur: "fight" }, { type: "blockSelf", amount: 4 }] },
+    w_trance:   { name: "Боевой транс",     cost: 1, icon: "unity",  target: "none", rarity: "common", build: ["str"], isNew: true, added: "06.12", effects: [{ type: "str", amount: 1, dur: "fight" }, { type: "blockSelf", amount: 6 }] }, // 08.12 (баланс по аналитике): +2 Силы и 4 брони → +1 Силы на бой и 6 брони (была сильнейшей картой)
 
     // ===== Лучник: Крит (этап 1) + клей. Накопитель и Ловушки — этап 2 =====
     a_power:    { name: "Мощный выстрел",     cost: 1, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 8 }] }, // полишинг 06.12: простые карты
@@ -382,9 +383,9 @@ window.GAME_CONFIG = {
     a_rico:     { name: "Рикошетная стрела",  cost: 1, icon: "pierce", target: "enemy", attack: "ranged", ricochet: 1, rarity: "common", mfx: ["rico_dmg4"], effects: [{ type: "damage", amount: 4 }] },
     a_roll:     { name: "Перекат",            cost: 1, icon: "cover",  target: "self", rarity: "common", mfx: ["retain_both"], effects: [{ type: "block", amount: 7 }] },
     a_double:   { name: "Двойной выстрел",    cost: 1, icon: "arrows", target: "enemy", attack: "ranged", rarity: "common", build: ["crit"], mfx: ["flat2hit"], fxPool: ["k_crit"], effects: [{ type: "damage", amount: 3, hits: 2 }] },
-    a_hone:     { name: "Заточка стрел",      cost: 1, icon: "aim",    target: "none", power: true, rarity: "uncommon", build: ["crit"], effects: [{ type: "critShift", amount: 1 }] },
+    a_hone:     { name: "Заточка стрел",      cost: 0, icon: "aim",    target: "none", power: true, rarity: "uncommon", build: ["crit"], effects: [{ type: "critShift", amount: 1 }] }, // 08.12 (баланс по аналитике): 1⚡ → 0⚡
     // правки 06.12 (вечер): killCheap — карта дешевле на 1⚡ за каждого врага, убитого в этот ход (js/wide6.js)
-    a_cold:     { name: "Хладнокровие",       cost: 1, icon: "aim",    target: "none", rarity: "common", build: ["crit"], killCheap: true, mfx: ["k_power"], effects: [{ type: "critReady" }] },
+    a_cold:     { name: "Хладнокровие",       cost: 0, icon: "aim",    target: "none", rarity: "common", build: ["crit"], killCheap: true, mfx: ["k_power"], effects: [{ type: "critReady" }] }, // 08.12 (баланс по аналитике): 1⚡ → 0⚡
     // правки 29.11: Чистый урон (extraDmg, бывший «Доп. урон») — +N к каждому удару (массовка — каждой цели). Ничем не блокируется
     //   (мимо блока и брони врага) и ни на что не реагирует (ни Сила, ни крит, ни Слабость). В мердже переходит целиком,
     //   ограничений мерджа на него нет (Зазубренная стрела в Шквал ударов → каждый из 4 ударов +2 чистого). На карте: «3 + 💜2».
@@ -392,15 +393,15 @@ window.GAME_CONFIG = {
     a_pass:     { name: "Передача прицела",   cost: 1, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "uncommon", build: ["crit"], mfx: ["k_crit"], effects: [{ type: "damage", amount: 4 }] },
     // 29.11 (2): coveredOnly — бьёт только закрытых врагов (кого прикрывают спереди) или врага, который один в своей колонке
     a_lob:      { name: "Навесной выстрел",   cost: 1, icon: "arrow",  target: "enemy", attack: "ranged", coveredOnly: true, rarity: "common", build: ["crit"], mfx: ["k_crit"], isNew: true, added: "29.11", fxPool: ["k_crit"], effects: [{ type: "damage", amount: 8 }] },
-    a_heart:    { name: "Выстрел в сердце",   cost: 3, icon: "aim",    target: "enemy", attack: "ranged", coveredOnly: true, critMult: 3, rarity: "rare", build: ["crit"], mfx: ["k_crit"], effects: [{ type: "damage", amount: 14 }] }, // 29.11 (2): только по закрытым
+    a_heart:    { name: "Выстрел в сердце",   cost: 3, icon: "aim",    target: "enemy", attack: "ranged", coveredOnly: true, critMult: 3, rarity: "rare", build: ["crit"], mfx: ["k_crit"], effects: [{ type: "damage", amount: 16 }] }, // 29.11 (2): только по закрытым // 08.12 (баланс по аналитике): урон 14 → 16
     a_rain:     { name: "Град стрел",         cost: 2, icon: "rain",   target: "cell", attack: "aoe", area: "row", rarity: "uncommon", build: ["crit", "trap"], mfx: ["aoe_tax"], effects: [{ type: "damage", amount: 4 }] },
     // этап 2: Накопитель — в лучника мерджат, он копит
-    a_quiver:   { name: "Колчан накопителя",  cost: 2, icon: "arrows", target: "none", power: true, rarity: "uncommon", build: ["acc"], effects: [{ type: "quiver", amount: 2 }] }, // 06.12: в конце хода каждая удержанная карта в руке — +2 Силы на бой (было: несыгранная смердженная)
+    a_quiver:   { name: "Колчан накопителя",  cost: 1, icon: "arrows", target: "none", power: true, rarity: "uncommon", build: ["acc"], effects: [{ type: "quiver", amount: 2 }] }, // 06.12: в конце хода каждая удержанная карта в руке — +2 Силы на бой (было: несыгранная смердженная) // 08.12 (баланс по аналитике): 2⚡ → 1⚡
     a_patience: { name: "Терпение",           cost: 1, icon: "arrows", target: "none", power: true, rarity: "uncommon", build: ["acc"], isNew: true, added: "05.12", effects: [{ type: "holdAll", amount: 2 }] }, // 05.12: рука не сбрасывается, атаки в руке +2 за ход
-    a_spotter:  { name: "Наводчик",           cost: 1, icon: "aim",    target: "none", power: true, rarity: "uncommon", build: ["crit"], isNew: true, added: "05.12", effects: [{ type: "critGive" }] }, // 05.12: Передача прицела навсегда
+    a_spotter:  { name: "Наводчик",           cost: 0, icon: "aim",    target: "none", power: true, rarity: "uncommon", build: ["crit"], isNew: true, added: "05.12", effects: [{ type: "critGive" }] }, // 05.12: Передача прицела навсегда // 08.12 (баланс по аналитике): 1⚡ → 0⚡
     a_string:   { name: "Тетива",             cost: 1, icon: "arrow",  target: "enemy", attack: "ranged", retain: true, rarity: "common", build: ["acc"], effects: [{ type: "damage", amount: 5 }] },
     // 04.12 (доска «Пулы карт»): Ловкач — +1 Силы на бой за каждую карту, взятую пати в этот ход сверх начального добора (js/wide4.js)
-    a_steady:   { name: "Твёрдая рука",       cost: 1, icon: "aim",    target: "none", rarity: "common", build: ["str", "crit"], isNew: true, added: "06.12", effects: [{ type: "str", amount: 5, dur: "turn" }, { type: "draw", amount: 1 }] }, // полишинг 06.12: Сила на ход лучнику
+    a_steady:   { name: "Твёрдая рука",       cost: 1, icon: "aim",    target: "none", rarity: "common", build: ["str", "crit"], isNew: true, added: "06.12", effects: [{ type: "str", amount: 4, dur: "turn" }, { type: "draw", amount: 1 }] }, // полишинг 06.12: Сила на ход лучнику // 08.12 (баланс по аналитике): +5 → +4 Силы на ход
     a_nimble:   { name: "Ловкач",             cost: 1, icon: "arrow",  target: "none", noMerge: true, rarity: "uncommon", build: ["draw"], isNew: true, added: "04.12", effects: [{ type: "strPerDraw", amount: 1 }] },
     a_volley:   { name: "Разряд колчана",     cost: 2, icon: "rain",   target: "enemy", attack: "ranged", perHand: true, rarity: "rare", build: ["acc"], mfx: ["flat4"], effects: [{ type: "damage", amount: 3 }] },
     // этап 2: Ловушки — ставятся на любую клетку поля; срабатывают от выстрела лучника по клетке, когда врага туда толкнули или он там появился
@@ -408,16 +409,16 @@ window.GAME_CONFIG = {
     a_wire:     { name: "Растяжка",           cost: 1, icon: "nova",   target: "cell", noMerge: true, rarity: "common", build: ["trap"], effects: [{ type: "trap", trap: "wire", amount: 12 }] },
     a_pit:      { name: "Волчья яма",         cost: 1, icon: "nova",   target: "cell", noMerge: true, rarity: "common", build: ["trap"], isNew: true, added: "05.12", effects: [{ type: "trap", trap: "pit", amount: 20 }] }, // 05.12: ловушки на одну цель; 08.12: урон ловушек поднят (Яма 14→20, Растяжка 8→12, Самострел 7→10)
     a_xbow:     { name: "Самострел",          cost: 1, icon: "nova",   target: "cell", noMerge: true, rarity: "common", build: ["trap"], isNew: true, added: "05.12", effects: [{ type: "trap", trap: "xbow", amount: 10 }] },
-    a_trapper:  { name: "Мастер ловушек",     cost: 1, icon: "nova",   target: "none", power: true, needs: "trap", rarity: "uncommon", build: ["trap"], isNew: true, added: "05.12", effects: [{ type: "trapStr", amount: 3 }] }, // 05.12: Сила ×3 на урон ловушек
+    a_trapper:  { name: "Мастер ловушек",     cost: 1, icon: "nova",   target: "none", power: true, needs: "trap", rarity: "uncommon", build: ["trap"], isNew: true, added: "05.12", effects: [{ type: "trapStr", amount: 4 }] }, // 05.12: Сила ×3 на урон ловушек // 08.12 (баланс по аналитике): Сила ×3 → ×4 на ловушки
     a_smoketrap:{ name: "Дымовая ловушка",    cost: 2, icon: "cover",  target: "cell", noMerge: true, rarity: "rare", build: ["trap"], effects: [{ type: "trap", trap: "smoke" }] },
     a_detonate: { name: "Детонация",          cost: 1, icon: "nova",   target: "enemy", attack: "ranged", needs: "trap", rarity: "uncommon", build: ["trap"], mfx: ["draw1"], effects: [{ type: "damage", amount: 3 }, { type: "detonate" }] },
-    a_smoke:    { name: "Дымовая завеса",     cost: 1, icon: "cover",  target: "enemy", ex: true, noMerge: true, rarity: "uncommon", effects: [{ type: "missEnemy" }] }, // 27.11: в стартовой колоде лучника — снять спайк врага
+    a_smoke:    { name: "Дымовая завеса",     cost: 0, icon: "cover",  target: "enemy", ex: true, noMerge: true, rarity: "uncommon", effects: [{ type: "missEnemy" }, { type: "draw", amount: 1 }] }, // 27.11: в стартовой колоде лучника — снять спайк врага // 08.12 (баланс по аналитике): 1⚡ → 0⚡ и +1 карта
 
     // ===== Маг: Массовки (этап 1) + клей. Кровь и Кости — этап 2 =====
     // 26.11: базовые карты мага — поддержка: стрела вешает Метку, защита — на любого героя
     // 27.11: Магическая стрела — каждая следующая за ход бьёт на +1 (статус мага «Чародейство», сгорает в конце хода)
     m_firebolt: { name: "Огненный снаряд",    cost: 1, icon: "fire",    target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 9 }] }, // полишинг 06.12: простые карты мага
-    m_lance:    { name: "Ледяное копьё",      cost: 2, icon: "bolt",    target: "enemy", attack: "ranged", rarity: "uncommon", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 18 }] }, // 06.12 (вечер), агент: обычная → средняя (сильный хлеб за 2⚡ — средний слот награды и магазина не только Power/скиллы)
+    m_lance:    { name: "Ледяное копьё",      cost: 2, icon: "bolt",    target: "enemy", attack: "ranged", rarity: "uncommon", isNew: true, added: "06.12", effects: [{ type: "damage", amount: 16 }] }, // 06.12 (вечер), агент: обычная → средняя (сильный хлеб за 2⚡ — средний слот награды и магазина не только Power/скиллы) // 08.12 (баланс по аналитике): урон 18 → 16
     m_shield:   { name: "Магический щит",     cost: 1, icon: "barrier", target: "self", rarity: "common", isNew: true, added: "06.12", effects: [{ type: "block", amount: 8 }] }, // 06.12 (вечер): был m_ward — id совпадал со старым Чародейским щитом
     // правки 06.12 (вечер): «хлеб с условием» — простые атаки/защиты с прибавкой (bread {k, n}, js/wide6.js)
     // правки 06.12 (ночь): Сила/Стойкость и отталкивание
@@ -447,7 +448,7 @@ window.GAME_CONFIG = {
     m_blast:    { name: "Взрыв",              cost: 2, icon: "nova",    target: "cell", attack: "aoe", area: "adjacent", rarity: "uncommon", build: ["aoe", "trap"], mfx: ["aoe_tax"], effects: [{ type: "damage", amount: 5 }, { type: "pushOut" }] },
     m_elements: { name: "Сила стихий",        cost: 1, icon: "fire",    target: "none", power: true, rarity: "uncommon", build: ["aoe"], effects: [{ type: "aoeBonus", amount: 2 }] },
     // 05.12: билд «Чародейство» — bolt: true = Магическая стрела (Мастер стрел даёт им урон)
-    m_boltmaster: { name: "Мастер стрел",     cost: 1, icon: "bolt",    target: "none", power: true, rarity: "uncommon", build: ["arcane"], isNew: true, added: "05.12", effects: [{ type: "boltBonus", amount: 2 }] },
+    m_boltmaster: { name: "Мастер стрел",     cost: 1, icon: "bolt",    target: "none", power: true, rarity: "uncommon", build: ["arcane"], isNew: true, added: "05.12", effects: [{ type: "boltBonus", amount: 3 }] }, // 08.12 (баланс по аналитике): +2 → +3 Магическим стрелам
     m_boltstorm:  { name: "Ливень стрел",     cost: 1, icon: "bolt",    target: "none", ex: true, noMerge: true, rarity: "uncommon", build: ["arcane"], isNew: true, added: "05.12", effects: [{ type: "boltHand", bonus: 3 }] }, // полишинг 06.12: стрелы из Ливня +3 урона
     m_triple:     { name: "Тройная стрела",   cost: 2, icon: "bolt",    target: "enemy", attack: "ranged", bolt: true, rarity: "common", build: ["arcane"], isNew: true, added: "05.12", mfx: ["flat2hit"], effects: [{ type: "damage", amount: 3, hits: 3 }] }, // 08.12: кап мерджа, как у всех мультиударов
     // правки 29.11: Фокус — 0⚡ +2 Силы на ход (Усиление → +4, как Flex в StS), эффект мерджа — Удержание (был «в массовку → +1 Силы»)
@@ -473,7 +474,7 @@ window.GAME_CONFIG = {
     a_counter:  { name: "Встречный выстрел",  cost: 1, icon: "arrow",  target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "08.12", bread: { k: "attackers", n: 2 }, effects: [{ type: "damage", amount: 5 }] },
     a_monster:  { name: "Охота на чудовище",  cost: 1, icon: "aim",    target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "08.12", bread: { k: "elite", n: 10 }, effects: [{ type: "damage", amount: 6 }] },
     a_pierce:   { name: "Сквозная стрела",    cost: 2, icon: "arrows", target: "cell", attack: "aoe", area: "shape", fixedShape: "back2", rarity: "common", build: ["aoe"], isNew: true, added: "08.12", effects: [{ type: "damage", amount: 7 }] }, // массовка лучника на 2 клетки (цель + клетка за ней, крутится за курсором)
-    a_trapcost: { name: "Ловчая сноровка",    cost: 2, icon: "nova",   target: "none", power: true, needs: "trap", rarity: "uncommon", build: ["trap"], isNew: true, added: "08.12", effects: [{ type: "trapCheap", amount: 1 }] },
+    a_trapcost: { name: "Ловчая сноровка",    cost: 1, icon: "nova",   target: "none", power: true, needs: "trap", rarity: "uncommon", build: ["trap"], isNew: true, added: "08.12", effects: [{ type: "trapCheap", amount: 1 }] }, // 08.12 (баланс по аналитике): 2⚡ → 1⚡
     m_shield:   { name: "Из-за щита",         cost: 2, icon: "bolt",   target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "08.12", cheap: "armor", effects: [{ type: "damage", amount: 12 }] },
     m_plague:   { name: "Чумной сгусток",     cost: 1, icon: "nova",   target: "enemy", attack: "ranged", rarity: "common", isNew: true, added: "08.12", bread: { k: "near", n: 3 }, effects: [{ type: "damage", amount: 6 }] },
     m_ward:     { name: "Обережный круг",     cost: 1, icon: "barrier", target: "self", rarity: "uncommon", isNew: true, added: "08.12", bread: { k: "elite", n: 10 }, effects: [{ type: "block", amount: 6 }] },
@@ -483,16 +484,16 @@ window.GAME_CONFIG = {
     n_ashpick:  { name: "Пепел и выбор",      cost: 1, icon: "purify", target: "none", noMerge: true, rarity: "common", isNew: true, added: "08.12", effects: [{ type: "burnPick" }] },
     n_convert:  { name: "Обращённый удар",    cost: 2, icon: "shield", target: "enemy", rarity: "uncommon", isNew: true, added: "08.12", effects: [{ type: "convertHit" }] },
     n_concord:  { name: "Слаженность",        cost: 1, icon: "unity",  target: "none", rarity: "uncommon", isNew: true, added: "08.12", effects: [{ type: "strPerMerge", amount: 2 }] },
-    n_feast:    { name: "Пир",                cost: 1, icon: "purify", target: "none", ex: true, noMerge: true, rarity: "rare", isNew: true, added: "08.12", effects: [{ type: "feast" }] },
+    n_feast:    { name: "Пир",                cost: 0, icon: "purify", target: "none", ex: true, noMerge: true, rarity: "rare", isNew: true, added: "08.12", effects: [{ type: "feast" }] }, // 08.12 (баланс по аналитике): 1⚡ → 0⚡; союзники сжигают не всю руку, а по 1 карте
     junk_bone:  { name: "Кость",              cost: 0, icon: "stun",   target: "none", unplayable: true, noMerge: true, junk: true, rarity: "common", effects: [] }, // 08.12: дебафф Часовни костей
     // ===== Мусорные карты от врагов (правки 26.11): замешиваются в колоду героя, в награды не попадают =====
     // unplayable — сыграть нельзя | ethereal — если осталась в руке в конце хода, исчезает до конца боя
     // ===== 04.12, тест: Кровь (вместо старых Крови и Костей) — кровавый урон героя копится; каждые rules.bloodEvery (15) — герой лечится на rules.bloodHeal (4) =====
     n_bloodpact:{ name: "Кровавый пакт",      cost: 2, icon: "purify",  target: "none", power: true, innate: true, rarity: "uncommon", build: ["blood"], isNew: true, added: "04.12", effects: [{ type: "bloodAll" }] }, // 06.12: Innate — раньше приходил слишком поздно
-    n_bloodhand:{ name: "Кровавая ладонь",    cost: 1, icon: "purify",  target: "none", ex: true, rarity: "uncommon", build: ["blood"], isNew: true, added: "04.12", effects: [{ type: "bloodHand" }] },
+    n_bloodhand:{ name: "Кровавая ладонь",    cost: 0, icon: "purify",  target: "none", ex: true, rarity: "uncommon", build: ["blood"], isNew: true, added: "04.12", effects: [{ type: "bloodHand" }] }, // 08.12 (баланс по аналитике): 1⚡ → 0⚡
     // 05.12: Кровь — билд одного героя: кто первым взял карту Крови (build "blood"), тот владелец (run.bloodOwner); другим карты Крови не предлагаются.
     //   bloodOnly — только владельцу
-    n_surge:    { name: "Натиск",             cost: 1, icon: "unity",   target: "none", power: true, rarity: "uncommon", build: ["draw"], isNew: true, added: "05.12", effects: [{ type: "drawStr", amount: 2 }] }, // 05.12: вместо улучшения «Натиск» — билд Вытягивателя
+    n_surge:    { name: "Натиск",             cost: 1, icon: "unity",   target: "none", power: true, innate: true, rarity: "uncommon", build: ["draw"], isNew: true, added: "05.12", effects: [{ type: "drawStr", amount: 1 }] }, // 05.12: вместо улучшения «Натиск» — билд Вытягивателя // 08.12 (баланс по аналитике): Врождённая, +2 → +1 Силы за лишнюю карту
     junk_curse: { name: "Сомнение",           cost: 0, icon: "stun",    target: "none", unplayable: true, noMerge: true, junk: true, rarity: "common", effects: [] }, // Wide Range 2.0: проклятие из ивентов — занимает место в руке
     junk_daze:  { name: "Оглушение",          cost: 0, icon: "stun",    target: "none", unplayable: true, ethereal: true, noMerge: true, junk: true, rarity: "common", effects: [] },
     // правки 29.11: на бой (было на ход); смерджили с картой за 2+ → +2 на бой
@@ -704,7 +705,7 @@ window.GAME_CONFIG = {
       extra:       { tier: "common",   on: "card",  icon: "💜", name: "Чистый урон",   text: "+2 чистого урона каждым ударом" },
       // правки 29.11: синергии — урон атаки растёт от того, что пати сделала в этот ход (только атакам)
       permerge:    { tier: "uncommon", on: "card",  icon: "🤝", name: "Сплочённость",  text: "+2 урона за каждый мердж пати в этот ход" },
-      perskill:    { tier: "uncommon", on: "card",  icon: "✦",  name: "Сноровка",      text: "сыграл — +2 Стойкости на ход за каждый скилл пати в этот ход" }, // 05.12: Стойкость вместо урона
+      perskill:    { tier: "uncommon", on: "card",  icon: "✦",  name: "Сноровка",      text: "сыграл — +2 Стойкости на бой за каждый скилл пати в этот ход" }, // 05.12: Стойкость вместо урона
       // 05.12: «Натиск» (улучшение) заменён картой-Power n_surge. «Чистый мердж» — снимает с карты минус-эффекты мерджа (mergeFx.*.neg)
       cleanmerge:  { tier: "rare",     on: "card",  icon: "✨", name: "Чистый мердж",  text: "мердж в эту карту без ограничений: снимает «+1⚡», «максимум +N», «только +4»" },
       // 05.12: только владельцу билда Крови (run.bloodOwner)

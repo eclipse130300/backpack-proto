@@ -304,7 +304,7 @@ BP.Wide = (function () {
       case "missEnemy": if (primary && primary.alive) { primary.missAll = true; return `${primary.name} промахивается всеми ударами в этот ход`; } return "";
       case "barrier": to.barrier = (to.barrier || 0) + ef.amount; return `${to.name}: Барьер ${to.barrier}`;
       case "thorns": hero.thorns = (hero.thorns || 0) + ef.amount; return `${hero.name}: Шипы ${hero.thorns}`;
-      case "keepBlock": (ef.party ? alive : [hero]).forEach((h) => (h.keepBlock = true)); return ef.party ? "броня пати больше не сгорает" : `${hero.name}: броня больше не сгорает`; // 06.12 (ночь): party — у всей пати
+      case "keepBlock": (ef.party ? alive : [hero]).forEach((h) => (h.keepBlock = true)); if (ef.amount) hero.keepGain = (hero.keepGain || 0) + ef.amount; return (ef.party ? "броня пати больше не сгорает" : `${hero.name}: броня больше не сгорает`) + (ef.amount ? `, ${hero.name} +${ef.amount} брони в начале хода` : ""); // 06.12 (ночь): party — у всей пати
       case "mergeStr": hero.mergeStr = (hero.mergeStr || 0) + ef.amount; return `${hero.name}: каждый мердж в его карту +${hero.mergeStr} Силы на ход`;
       case "aoeBonus": hero.aoeBonus = (hero.aoeBonus || 0) + ef.amount; return `${hero.name}: массовки +${hero.aoeBonus} урона`;
       case "critShift": Object.values(hero.crit || {}).forEach((c) => { c.every = Math.max(1, c.every - ef.amount); c.count = Math.min(c.count, c.every - 1); }); return `${hero.name}: крит на ${ef.amount} удар раньше до конца боя`;
@@ -330,7 +330,7 @@ BP.Wide = (function () {
 
   // Начало хода игроков (Угасание убрано 29.11 — пока пусто)
   // Полишинг 06.12: «Передачи» — сколько карт герой может отдать в мердж за ход (tests.merge.gives), сбрасываются каждый ход
-  function turnStart(state, h) { if (simple(state)) h.gives = (state.config.tests.merge.gives ?? 1) + (h.givesBonus || 0); return ""; }
+  function turnStart(state, h) { if (simple(state)) h.gives = (state.config.tests.merge.gives ?? 1) + (h.givesBonus || 0); if (h.keepGain && h.alive) { h.block = (h.block || 0) + h.keepGain; return `Несокрушимость: +${h.keepGain} брони`; } return ""; } // 08.12: keepGain
   // Конец хода игроков: Сила и Стойкость «на ход» сгорают
   function turnEnd(state, h) {
     if (h.strTurn) { h.dmgBuff -= h.strTurn; h.strTurn = 0; }
@@ -341,7 +341,7 @@ BP.Wide = (function () {
   function fightStart(state, h) {
     if (BP.Wide2) BP.Wide2.fightStart(state, h);
     state.traps = []; state.costDown = 0;
-    Object.assign(h, { arcane: 0, strTurn: 0, toughTurn: 0, critReady: false, barrier: 0, thorns: 0, keepBlock: false, mergeStr: 0, aoeBonus: 0, exhausted: [] });
+    Object.assign(h, { arcane: 0, strTurn: 0, toughTurn: 0, critReady: false, barrier: 0, thorns: 0, keepBlock: false, keepGain: 0, mergeStr: 0, aoeBonus: 0, exhausted: [] });
     if (state.config.tests.startBlock && state.config.tests.startBlock.enabled === false) { h.startBlock = (h.perm && h.perm.startBlock) || 0; } // 04.12: «Закалка» даёт стартовую броню и без tests.startBlock
   }
 
@@ -363,7 +363,7 @@ BP.Wide = (function () {
       case "missEnemy": return "враг-цель промахивается всеми ударами в этот ход";
       case "barrier": return `Барьер ${e.amount}: блокирует ${e.amount === 1 ? "1 удар" : e.amount + " удара"} любого врага`;
       case "thorns": return `Шипы ${e.amount}: враг, ударивший героя, получает ${e.amount} урона`;
-      case "keepBlock": return e.party ? "броня всех героев больше не сгорает в конце хода" : "броня героя больше не сгорает в конце хода";
+      case "keepBlock": return (e.party ? "броня всех героев больше не сгорает в конце хода" : "броня героя больше не сгорает в конце хода") + (e.amount ? `; в начале каждого хода +${e.amount} брони` : "");
       case "mergeStr": return `каждый раз, когда в карту героя вмерджили, +${e.amount} Силы на ход`;
       case "aoeBonus": return `все массовки героя +${e.amount} урона`;
       case "critShift": return `счётчик крита героя −${e.amount} до конца боя`;

@@ -47,7 +47,7 @@ BP.Cards = (function () {
     if (card.alt) { const v = BP.Mech.altView(card); parts.push("или на фишку героя: " + text(v).toLowerCase()); }
     if (card.ricochet && !card.pierce && !card.wr) parts.push("рикошет: сосед цели по выбранному направлению получает 100%");
     if (card.armorBreak) parts.push("по броне ×2");
-    if (card.skillTough) parts.push(`+${card.skillTough} Стойкости на ход за каждый скилл пати в этот ход`); // 05.12: Сноровка
+    if (card.skillTough) parts.push(`+${card.skillTough} Стойкости на бой за каждый скилл пати в этот ход`); // 05.12: Сноровка
     if (BP.Wide6) parts.push(...BP.Wide6.text(card)); // 06.12 (вечер): хлеб с условием, дешевле за убийства
     if (card.holdDmg) parts.push(`+${card.holdDmg} урона за ожидание в руке`); // 05.12: Терпение
     if (card.fullMult) parts.push(`по врагу с полным ХП ×${card.fullMult}`); // 04.12: Подпитка

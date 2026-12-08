@@ -150,8 +150,8 @@ BP.Wide7 = (function () {
         let cards = 0, en = 0;
         aliveH(state).forEach((a) => {
           if (a === h) return;
-          a.hand.forEach((c) => { a.exhausted = (a.exhausted || []).concat(BP.Wide.release(state, c, false)); cards++; });
-          a.hand = []; en += a.energy || 0; a.energy = 0;
+          if (a.hand.length) { const c = a.hand.splice(Math.floor(Math.random() * a.hand.length), 1)[0]; a.exhausted = (a.exhausted || []).concat(BP.Wide.release(state, c, false)); cards++; } // 08.12: 1 случайная карта, не вся рука
+          en += a.energy || 0; a.energy = 0;
           if (state.offers) delete state.offers[a.id];
         });
         h.energy += en;
@@ -175,7 +175,7 @@ BP.Wide7 = (function () {
       case "burnPick": return "сожги карту из руки, затем возьми в руку любую карту из колоды";
       case "convertHit": return "урон одного удара этого врага в этот ход → твоя броня";
       case "strPerMerge": return `+${e.amount || 1} Силы на ход за каждый мердж пати в этот ход`;
-      case "feast": return "сожги руки союзников: забери всю их энергию и возьми столько же карт";
+      case "feast": return "каждый союзник сжигает 1 случайную карту из руки; забери всю их энергию и возьми столько же карт";
     }
     return null;
   }

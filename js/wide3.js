@@ -10,6 +10,8 @@ window.BP = window.BP || {};
 BP.Wide3 = (function () {
   const every = (state, h) => Math.max(5, (state.config.rules.bloodEvery || 15) - ((h && h.perm && h.perm.bloodLess) || 0)); // 05.12: «Жажда крови» −5
   const healOf = (state) => state.config.rules.bloodHeal || 4;
+  const state0 = () => ({ config: window.GAME_CONFIG || {} });
+  const bloodTxt = (state) => { const r = state.config.rules || {}; return `каждые ${r.bloodEvery || 15} урона — +${r.bloodHeal || 4} ХП${r.bloodStr ? ` и +${r.bloodStr} Силы на бой` : ""}`; }; // 08.12
   const isBlood = (hero, card) => !!card.blood || (!!hero.bloodAll && !!card.attack);
 
   // Удар картой прошёл (engine.playCard, после hurtEnemy)
@@ -20,8 +22,9 @@ BP.Wide3 = (function () {
       hero.bloodCnt -= every(state, hero);
       const a = Math.max(0, Math.min(healOf(state), hero.maxHp - hero.hp));
       if (hero.alive) hero.hp += a;
-      BP.Engine.fxPublic(state, { k: "hero", hero: hero.id, amount: 0, blocked: 0, status: `🩸 +${a} ХП` });
-      BP.Engine.log(state, hero.name, `🩸 Кровь: ${every(state, hero)} урона — +${a} ХП`);
+      const st = state.config.rules.bloodStr || 0; if (st && hero.alive) BP.Wide.addStr(hero, st, "fight"); // 08.12: Сила на бой за срабатывание
+      BP.Engine.fxPublic(state, { k: "hero", hero: hero.id, amount: 0, blocked: 0, status: `🩸 +${a} ХП${st ? `, +${st} 💪` : ""}` });
+      BP.Engine.log(state, hero.name, `🩸 Кровь: ${every(state, hero)} урона — +${a} ХП${st ? ` и +${st} Силы на бой` : ""}`);
     }
   }
 
@@ -36,8 +39,8 @@ BP.Wide3 = (function () {
   }
   function effText(card, e) {
     switch (e.type) {
-      case "bloodAll": return "до конца боя весь урон атаками героя — кровавый: каждые 15 урона — +4 ХП";
-      case "bloodHand": return "все атаки в руке до конца боя — кровавые: каждые 15 их урона — +4 ХП";
+      case "bloodAll": return `до конца боя весь урон атаками героя — кровавый: ${bloodTxt(state0())}`;
+      case "bloodHand": return `все атаки в руке до конца боя — кровавые: ${bloodTxt(state0())}`;
     }
     return BP.Wide4 ? BP.Wide4.effText(card, e) : null; // 04.12
   }
