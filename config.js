@@ -8,7 +8,7 @@
 // =====================================================================
 window.GAME_CONFIG = {
   // Версия конфига. Если поменялась, старые «Настройки» хоста из браузера не применяются (иначе в них нет новых полей).
-  version: 36,   // 10.12: бои как 07.12 — без поединков, решающего хода и правила вожака;   // 08.12: пакет Wide Range 2.0 — новые клей-карты, Храм и часовни, благословения, решающий ход, предложение карт в соло;   // 06.12 (ночь 2): бои «поединок»;   // 06.12 (ночь): Сила/Стойкость, толчки, Предвидение 2⚡; 06.12 (вечер): хлеб с условием, колода 8, мультиудар — половина урона, ранний магазин; Wide Range 2.0 (06.12): карта как в StS (ивенты, магазины, костры с выбором), вожак и миньоны, Ярость последнего, эскалация, простой мердж
+  version: 37,   // 10.12 ветка hard-enemies: жёсткие враги (js/foes3.js);   // 10.12: бои как 07.12 — без поединков, решающего хода и правила вожака;   // 08.12: пакет Wide Range 2.0 — новые клей-карты, Храм и часовни, благословения, решающий ход, предложение карт в соло;   // 06.12 (ночь 2): бои «поединок»;   // 06.12 (ночь): Сила/Стойкость, толчки, Предвидение 2⚡; 06.12 (вечер): хлеб с условием, колода 8, мультиудар — половина урона, ранний магазин; Wide Range 2.0 (06.12): карта как в StS (ивенты, магазины, костры с выбором), вожак и миньоны, Ярость последнего, эскалация, простой мердж
   // version 30:   // wide-range, 06.12: Колчан за удержанные карты, удалены 6 карт, общие билды одному герою; правки 05.12: «яркие билды» — Power Натиск/Наводчик/Терпение/Мастер ловушек/Мастер стрел, Вызов, Кровь одного героя; 04.12: правки с доски «Пулы карт» (эффекты мерджа, улучшения, Ловкач, Передача); 30.11: благословения над героем, ведро новых карт (до 2 копий), ×2 второй карты, Предвидение, Статусные билды (Кости)
 
   // ---------- Базовые правила боя ----------
@@ -49,7 +49,7 @@ window.GAME_CONFIG = {
     hitCap: 30,
     // escalate — с хода from КАЖДЫЙ враг после своего хода получает +str Силы (на весь бой, видно в статусах). str: 0 — выключено
     //   06.12 (3): from 2 → 3 (бои длиннее)
-    escalate: { from: 3, str: 1 },
+    escalate: { from: 3, str: 0 }, // hard-enemies: без Силы врагам (Дмитрий 10.12)
     // lastStand — Ярость последнего: в бою из 2+ врагов остался один → с шансом chance (не каждый бой) он сразу +str Силы
     //   и ещё +perTurn Силы после каждого своего хода. Добивать «последнего безобидного» больше не скучно
     //   notLeader: true — Вожак (он и так опасен) в Ярость не впадает, бросок только за «мелкого» последнего
@@ -496,6 +496,7 @@ window.GAME_CONFIG = {
     //   bloodOnly — только владельцу
     n_surge:    { name: "Натиск",             cost: 1, icon: "unity",   target: "none", power: true, innate: true, rarity: "uncommon", build: ["draw"], isNew: true, added: "05.12", effects: [{ type: "drawStr", amount: 1 }] }, // 05.12: вместо улучшения «Натиск» — билд Вытягивателя // 08.12 (баланс по аналитике): Врождённая, +2 → +1 Силы за лишнюю карту
     junk_curse: { name: "Сомнение",           cost: 0, icon: "stun",    target: "none", unplayable: true, noMerge: true, junk: true, rarity: "common", effects: [] }, // Wide Range 2.0: проклятие из ивентов — занимает место в руке
+    junk_hex:   { name: "Порча",              cost: 1, icon: "stun",    target: "none", ex: true, ethereal: true, noMerge: true, junk: true, rarity: "common", effects: [{ type: "hexClear" }] }, // hard-enemies: Порча врага — вместо руки; сыграл все — берёшь руку
     junk_daze:  { name: "Оглушение",          cost: 0, icon: "stun",    target: "none", unplayable: true, ethereal: true, noMerge: true, junk: true, rarity: "common", effects: [] },
     // правки 29.11: на бой (было на ход); смерджили с картой за 2+ → +2 на бой
   },
@@ -576,15 +577,18 @@ window.GAME_CONFIG = {
     // правки 29.11: толстые враги, которые остаются одни, — не чучело: бьют и одновременно бронируются, бьют по нескольким
     //   героям, выводят героя из игры, после замаха — серия ударов. passive steady («Стойкий») — Ослепление (Дымовая завеса)
     //   снимает только один удар, а не все.
-    brute:   { name: "Громила",      hp: 56, armor: 10, melee: true,  passive: { immovable: true }, actions: [{ type: "attack", damage: 8, armor: 8 }, { type: "attack", damage: 7, targets: 2 }, { type: "charge" }, { type: "attack", damage: 11, hits: 4 }] },
-    cultist: { name: "Культист",     hp: 32, armor: 0,  melee: false, role: "special", actions: [{ type: "ritual", str: 2, once: true }, { type: "attack", damage: 6 }] },
-    hexer:   { name: "Ведьма",       hp: 28, armor: 0,  melee: false, role: "special", actions: [{ type: "debuff", status: "weak", amount: 3, turns: 2 }, { type: "attack", damage: 7 }, { type: "debuff", status: "entangle", turns: 1 }, { type: "attack", damage: 7 }, { type: "debuff", status: "frail", turns: 2, targets: 2 }] },
+    brute:   { name: "Громила",      hp: 56, armor: 10, melee: true,  passive: { immovable: true }, actions: [{ type: "attack", damage: 8, armor: 8 }, { type: "attack", damage: 7, targets: 2 }, { type: "attack", damage: 24 }] }, // hard: без замаха — сразу тяжёлый удар
+    cultist: { name: "Культист",     hp: 32, armor: 0,  melee: false, role: "special", actions: [{ type: "hex", n: 2, targets: 1 }, { type: "attack", damage: 7 }, { type: "attack", damage: 7 }] }, // hard: Порча вместо Ритуала (Силы)
+    hexer:   { name: "Ведьма",       hp: 28, armor: 0,  melee: false, role: "special", actions: [{ type: "debuff", status: "taxed", amount: 1, turns: 1, targets: 1 }, { type: "attack", damage: 7 }, { type: "debuff", status: "entangle", turns: 1 }, { type: "attack", damage: 7 }, { type: "debuff", status: "frail", turns: 2, targets: 2 }] }, // hard: Гнёт вместо Слабости
     warden:  { name: "Страж",        hp: 40, armor: 8,  melee: true,  role: "special", actions: [{ type: "guard", armor: 10 }, { type: "attack", damage: 7 }] },
-    beetle:  { name: "Жук-панцирник", hp: 22, armor: 0, melee: true,  role: "special", passive: { curl: 7 }, actions: [{ type: "attack", damage: 6 }, { type: "grow", str: 2 }, { type: "attack", damage: 6 }] },
-    spiker:  { name: "Колючник",     hp: 28, armor: 0,  melee: true,  role: "special", passive: { thorns: 3 }, actions: [{ type: "attack", damage: 7 }, { type: "block", amount: 8 }] },
-    slime:   { name: "Большой слизень", hp: 64, armor: 0, melee: true, role: "special", passive: { split: "slime_s" }, actions: [{ type: "attack", damage: 9 }, { type: "charge" }, { type: "attack", damage: 10, hits: 3 }] },
+    beetle:  { name: "Жук-панцирник", hp: 22, armor: 0, melee: true,  role: "special", passive: { curl: 7 }, actions: [{ type: "attack", damage: 6 }, { type: "attack", damage: 4, targets: 2 }, { type: "attack", damage: 6 }] }, // hard: без Силы
+    spiker:  { name: "Колючник",     hp: 28, armor: 0,  melee: true,  role: "special", passive: { thorns: 4 }, actions: [{ type: "attack", damage: 7 }, { type: "block", amount: 8 }] }, // hard: шипы 3 → 4
+    slime:   { name: "Большой слизень", hp: 64, armor: 0, melee: true, role: "special", passive: { split: "slime_s" }, actions: [{ type: "attack", damage: 9 }, { type: "debuff", status: "frail", turns: 2, targets: 2 }, { type: "attack", damage: 8, hits: 2 }] }, // hard: без замаха
     slime_s: { name: "Малый слизень", hp: 20, armor: 0, melee: true,  actions: [{ type: "attack", damage: 5 }, { type: "debuff", status: "weak", amount: 2, turns: 1 }] },
-    fungus:  { name: "Споровик",     hp: 24, armor: 0,  melee: true,  role: "special", passive: { spores: { status: "hvuln", turns: 2 } }, actions: [{ type: "attack", damage: 6 }, { type: "grow", str: 3 }] },
+    fungus:  { name: "Споровик",     hp: 24, armor: 0,  melee: true,  role: "special", passive: { spores: { status: "hvuln", turns: 2 } }, actions: [{ type: "attack", damage: 6 }, { type: "attack", damage: 4, targets: 3 }] }, // hard: без Силы
+    // hard-enemies (10.12): враги-«налоги» (js/foes3.js)
+    zealot:  { name: "Надзиратель",  hp: 34, armor: 0,  melee: false, role: "special", passive: { skillTax: 3 }, actions: [{ type: "attack", damage: 8 }, { type: "attack", damage: 5, targets: 2 }] },
+    leech:   { name: "Кровопийца",   hp: 30, armor: 0,  melee: true,  role: "special", passive: { mergeTax: 4 }, actions: [{ type: "attack", damage: 7 }, { type: "attack", damage: 6, armor: 6 }] },
     shaman:  { name: "Шаман",        hp: 28, armor: 0,  melee: false, role: "special", actions: [{ type: "heal", amount: 10 }, { type: "attack", damage: 5 }] },
     eye:     { name: "Око",          hp: 30, armor: 0,  melee: false, role: "special", passive: { stagger: true }, actions: [{ type: "junk", card: "junk_daze", n: 2, targets: 1 }, { type: "attack", damage: 9 }] },
     // правки 06.12 (ночь, риск-реворд как в StS): «дуэлянты» — вожаки боёв «поединок» (meta.flavors.duel). Ритм: 2 хода
@@ -593,11 +597,12 @@ window.GAME_CONFIG = {
     butcher: { name: "Палач",          hp: 70, armor: 0,  melee: true,  role: "special", actions: [{ type: "attack", damage: 8 }, { type: "block", amount: 10 }, { type: "charge" }, { type: "attack", damage: 28 }] },
     stalker: { name: "Ловчий",         hp: 58, armor: 0,  melee: false, role: "special", actions: [{ type: "attack", damage: 6, targets: 2 }, { type: "grow", str: 2 }, { type: "charge" }, { type: "attack", damage: 8, hits: 3 }] },
     // элиты
-    nob:     { name: "Бешеный гнолл", hp: 90, armor: 0, melee: true,  role: "special", passive: { enrage: 2 }, actions: [{ type: "attack", damage: 14 }, { type: "debuff", status: "hvuln", turns: 2, targets: 2 }, { type: "attack", damage: 8, hits: 4 }] },
+    nob:     { name: "Бешеный гнолл", hp: 90, armor: 0, melee: true,  role: "special", passive: { skillTax: 4 }, actions: [{ type: "attack", damage: 14 }, { type: "debuff", status: "hvuln", turns: 2, targets: 2 }, { type: "attack", damage: 8, hits: 4 }] }, // hard: Кара вместо Злости (Силы)
     sleeper: { name: "Спящий страж", hp: 95, armor: 0,  melee: true,  role: "special", passive: { sleep: 3, metal: 8 }, actions: [{ type: "attack", damage: 16, armor: 8 }, { type: "disable", targets: 1 }, { type: "attack", damage: 9, hits: 2, targets: 2 }, { type: "debuff", status: "weak", amount: 2, turns: 2, targets: 3 }] },
-    golem:   { name: "Каменный голем", hp: 130, armor: 12, melee: false, role: "special", actions: [{ type: "attack", damage: 6, targets: 3 }, { type: "attack", damage: 10, armor: 12 }, { type: "disable", targets: 1 }, { type: "charge" }, { type: "attack", damage: 11, hits: 4 }] },
+    golem:   { name: "Каменный голем", hp: 130, armor: 12, melee: false, role: "special", actions: [{ type: "attack", damage: 6, targets: 3 }, { type: "attack", damage: 10, armor: 12 }, { type: "disable", targets: 1 }, { type: "attack", damage: 12, hits: 3 }] }, // hard: без замаха
+    tormentor: { name: "Мучитель",   hp: 80,  armor: 0, melee: false, role: "special", passive: { choke: 1 }, actions: [{ type: "debuff", status: "taxed", amount: 1, turns: 2, targets: 1 }, { type: "attack", damage: 12, targets: 2 }, { type: "hex", n: 3, targets: 1 }, { type: "attack", damage: 22 }] }, // hard: элита — Удушье, Гнёт, Порча
     // Жрец (финальный босс): выводит героя из игры на ход, призывает гончих, бьёт по нескольким героям.
-    priest:  { name: "Падший жрец",  hp: 66, armor: 10, melee: false, role: "special", actions: [{ type: "attack", damage: 12 }, { type: "disable", targets: 1 }, { type: "summon", enemy: "hound", n: 1 }, { type: "attack", damage: 7, targets: 3, armor: 10 }, { type: "buff", str: 2 }, { type: "charge" }, { type: "attack", damage: 22, targets: 2 }] }
+    priest:  { name: "Падший жрец",  hp: 66, armor: 10, melee: false, role: "special", actions: [{ type: "attack", damage: 12 }, { type: "disable", targets: 1 }, { type: "summon", enemy: "hound", n: 1 }, { type: "attack", damage: 7, targets: 3, armor: 10 }, { type: "debuff", status: "taxed", amount: 1, turns: 1, targets: 2 }, { type: "attack", damage: 22, targets: 2 }] }, // hard: Гнёт всем вместо Силы и замаха
   },
 
 
@@ -861,7 +866,7 @@ window.GAME_CONFIG = {
     // правки 27.11 (рост урона с ходами, спайки, меньше брони у героев): урон 0.75 → 0.72. Боты medium: 0.75 — ~62% побед (28 забегов,
     //   шумно: 50% / 83% / 33%), 0.71 — 83% (12), 0.67 — 100% (12). ХП/бой ~9–11%, ходов: стычка ~3.5, бой ~5, элита ~5.5–6, босс ~8.
     // правки 29.11 (плейтест до 8-го этажа: «ни одного опасного хода») — враги сильнее, см. tools/balance-log.md
-    enemyDmg: 0.8,            // множитель урона всех врагов в забеге (29.11: 0.72 → 0.85; 29.11 (2): → 0.9; 06.12 (2): → 1.1 — Дмитрий: враги бьют сильнее; 06.12 (3): → 0.8 (бои ×1.3 ХП длиннее), soloMult 1.4 — по одному герою бьют чуть слабее, по нескольким заметно слабее; давление — escalate/enemyRamp)
+    enemyDmg: 0.9, // hard-enemies 10.12: 0.8 → 0.9 (резкие удары, а не толстые ХП);           // множитель урона всех врагов в забеге (29.11: 0.72 → 0.85; 29.11 (2): → 0.9; 06.12 (2): → 1.1 — Дмитрий: враги бьют сильнее; 06.12 (3): → 0.8 (бои ×1.3 ХП длиннее), soloMult 1.4 — по одному герою бьют чуть слабее, по нескольким заметно слабее; давление — escalate/enemyRamp)
     dmgPerFloor: 0.025,       // + к урону врагов за каждый этаж (полишинг 06.12: 0.04 → 0.025 — к 10-му этажу враги ~на 20% слабее)
     // wide-range, правки 25.11: волн больше нет — бой = одна расстановка врагов на ~5–7 ходов, сразу награда.
     // first — из какого списка ниже брать расстановку. В расстановке максимум 1–2 хитрых врага (role: "special").
@@ -893,13 +898,13 @@ window.GAME_CONFIG = {
     waves: {
       // 06.12 (вожак и миньоны): большинство боёв — «вожак + подручные» как в StS (👑 убил — остальные сбегают);
       //   без вожака оставлены для разнообразия: Культист+Упырь, Колючник+лучник, Слизень, Упырь×2+Ведьма, Око+Упырь×2, стаи гончих, Слизни.
-      small: [["cultist", "ghoul"], ["ghoul", "beetle"], ["cultist", "hound", "hound"], ["slime"], ["spiker", "archer"], ["ghoul", "hound", "shaman"]],
+      small: [["cultist", "ghoul"], ["ghoul", "beetle"], ["cultist", "hound", "hound"], ["slime"], ["spiker", "archer"], ["ghoul", "hound", "shaman"], ["zealot", "hound"], ["leech", "ghoul"]],
       first: [["ghoul", "hound", "archer", "cultist"], ["ghoul", "ghoul", "hexer"], ["warden", "ghoul", "archer", "hound"], ["slime", "archer"],
-              ["beetle", "ghoul", "fungus"], ["spiker", "ghoul", "shaman"], ["hound", "hound", "ghoul", "hexer"], ["eye", "ghoul", "ghoul"], ["brute", "archer"]],
+              ["beetle", "ghoul", "fungus"], ["spiker", "ghoul", "shaman"], ["hound", "hound", "ghoul", "hexer"], ["eye", "ghoul", "ghoul"], ["brute", "archer"], ["zealot", "ghoul", "archer"], ["leech", "hexer", "hound"]],
       duel:  [["butcher", "hound"], ["butcher", "archer"], ["stalker", "hound"], ["stalker", "ghoul"]],
       thick: [["brute", "ghoul"], ["brute", "shaman"], ["brute", "hound", "hound"], ["slime", "slime"]],
       swarm: [["hound", "hound", "hound", "hound", "hound"], ["ghoul", "hound", "hound", "hound", "archer"], ["hound", "hound", "hound", "archer", "archer"], ["cultist", "hound", "hound", "hound", "hound"]],
-      elite: [["nob"], ["nob", "hound"], ["sleeper", "archer"], ["golem"], ["eye", "eye", "eye"], ["brute", "warden", "cultist"], ["brute", "ghoul", "hexer"]],
+      elite: [["nob"], ["nob", "hound"], ["sleeper", "archer"], ["golem"], ["eye", "eye", "eye"], ["brute", "warden", "cultist"], ["brute", "ghoul", "hexer"], ["tormentor"], ["tormentor", "hound"]],
       boss:  [["priest", "ghoul", "archer"]],
       // правки 29.11: толпы (meta.crowd) — почти одни тупые враги; 06.12: максимум 6 врагов, гончих/упырей меньше
       crowd: [["hound", "hound", "hound", "ghoul", "archer"], ["hound", "hound", "hound", "ghoul", "archer", "archer"],
